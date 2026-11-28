@@ -62,7 +62,7 @@ app.include_router(customers.router)
 app.include_router(vehicles.router)
 app.include_router(rentals.router)
 
-@app.get("/", tags=["General"])
+@app.api_route("/", methods=["GET", "HEAD"], tags=["General"])
 async def root():
     return {
         "message": "Welcome to MotoRent Cloud REST API",
@@ -71,7 +71,7 @@ async def root():
         "instance_id": INSTANCE_ID
     }
 
-@app.get("/api/info", tags=["Telemetry"])
+@app.api_route("/api/info", methods=["GET", "HEAD"], tags=["Telemetry"])
 async def get_system_info():
     uptime = time.time() - START_TIME
     return {

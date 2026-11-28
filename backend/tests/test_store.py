@@ -66,3 +66,35 @@ def test_store_crud_lifecycle():
         deleted = store.delete("customers", "CUST-999")
         assert deleted is True
         assert store.get_by_id("customers", "CUST-999") is None
+
+
+def test_store_syncs_live_across_multiple_instances():
+    from app.engine import RentalEngine
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        store_path = os.path.join(tmpdir, "store.json")
+        node1_store = JsonStore(store_path)
+        node2_store = JsonStore(store_path)
+
+        # Write via Node 1 -> Node 2 must observe immediately without restart
+        node1_store.insert("customers", {
+            "id": "CUST-888",
+            "name": "Multi Node User",
+            "phone": "081234567890",
+            "license_number": "SIM-C-888",
+            "status": "Active"
+        })
+        assert node2_store.get_by_id("customers", "CUST-888") is not None
+
+        # Multi-entity rental created via Node 1 engine -> Node 2 sees rented status and rental
+        node1_engine = RentalEngine(node1_store)
+        node2_engine = RentalEngine(node2_store)
+        rental = node1_engine.create_rental("CUST-888", "VEH-001", 2)
+
+        assert node2_store.get_by_id("vehicles", "VEH-001")["status"] == "Rented"
+        assert node2_store.get_by_id("rentals", rental["id"]) is not None
+
+        # Return via Node 2 engine -> Node 1 immediately sees Available and Completed
+        node2_engine.return_rental(rental["id"])
+        assert node1_store.get_by_id("vehicles", "VEH-001")["status"] == "Available"
+        assert node1_store.get_by_id("rentals", rental["id"])["rental_status"] == "Completed"

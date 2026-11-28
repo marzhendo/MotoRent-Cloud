@@ -152,7 +152,7 @@ Untuk membuktikan konsep sistem terdistribusi dan *Round-Robin load balancing* p
    ```powershell
    # PowerShell (Windows)
    1..6 | ForEach-Object {
-       (Invoke-WebRequest -Uri "http://localhost:8080/api/info" -Method Head).Headers["X-Instance-Id"]
+       (Invoke-WebRequest -Uri "http://localhost:8080/api/info" -Method Head -UseBasicParsing).Headers["X-Instance-Id"]
    }
    ```
    *Output akan berotasi bergantian antara `ec2-ap-southeast-3a-node1` dan `ec2-ap-southeast-3b-node2`.*

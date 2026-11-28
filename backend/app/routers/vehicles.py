@@ -51,48 +51,51 @@ def get_vehicle(vehicle_id: str):
 
 @router.post("", response_model=VehicleResponse, status_code=status.HTTP_201_CREATED)
 def create_vehicle(payload: VehicleCreate):
-    new_id = generate_next_vehicle_id()
-    item_dict = payload.model_dump()
-    item_dict["id"] = new_id
-    created = store.insert("vehicles", item_dict)
-    return created
+    with store._lock:
+        new_id = generate_next_vehicle_id()
+        item_dict = payload.model_dump()
+        item_dict["id"] = new_id
+        created = store.insert("vehicles", item_dict)
+        return created
 
 @router.put("/{vehicle_id}", response_model=VehicleResponse)
 def update_vehicle(vehicle_id: str, payload: VehicleUpdate):
-    existing = store.get_by_id("vehicles", vehicle_id)
-    if not existing:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Vehicle with ID '{vehicle_id}' not found."
-        )
-    
-    update_data = {k: v for k, v in payload.model_dump().items() if v is not None}
-    updated = store.update("vehicles", vehicle_id, update_data)
-    return updated
+    with store._lock:
+        existing = store.get_by_id("vehicles", vehicle_id)
+        if not existing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Vehicle with ID '{vehicle_id}' not found."
+            )
+
+        update_data = {k: v for k, v in payload.model_dump().items() if v is not None}
+        updated = store.update("vehicles", vehicle_id, update_data)
+        return updated
 
 @router.delete("/{vehicle_id}")
 def delete_vehicle(vehicle_id: str):
-    existing = store.get_by_id("vehicles", vehicle_id)
-    if not existing:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Vehicle with ID '{vehicle_id}' not found."
-        )
-
-    # Deletion guard: Check if vehicle is rented or has an ongoing rental
-    if existing.get("status") == "Rented":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Cannot delete vehicle '{vehicle_id}' because its status is currently Rented."
-        )
-
-    rentals = store.get_all("rentals")
-    for r in rentals:
-        if r.get("vehicle_id") == vehicle_id and r.get("rental_status") == "Ongoing":
+    with store._lock:
+        existing = store.get_by_id("vehicles", vehicle_id)
+        if not existing:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Cannot delete vehicle '{vehicle_id}' because it is bound to an ongoing rental ({r.get('id')})."
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Vehicle with ID '{vehicle_id}' not found."
             )
 
-    store.delete("vehicles", vehicle_id)
-    return {"message": f"Vehicle '{vehicle_id}' deleted successfully.", "id": vehicle_id}
+        # Deletion guard: Check if vehicle is rented or has an ongoing rental
+        if existing.get("status") == "Rented":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot delete vehicle '{vehicle_id}' because its status is currently Rented."
+            )
+
+        rentals = store.get_all("rentals")
+        for r in rentals:
+            if r.get("vehicle_id") == vehicle_id and r.get("rental_status") == "Ongoing":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Cannot delete vehicle '{vehicle_id}' because it is bound to an ongoing rental ({r.get('id')})."
+                )
+
+        store.delete("vehicles", vehicle_id)
+        return {"message": f"Vehicle '{vehicle_id}' deleted successfully.", "id": vehicle_id}

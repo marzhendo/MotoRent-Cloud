@@ -49,42 +49,45 @@ def get_customer(customer_id: str):
 
 @router.post("", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED)
 def create_customer(payload: CustomerCreate):
-    new_id = generate_next_customer_id()
-    item_dict = payload.model_dump()
-    item_dict["id"] = new_id
-    created = store.insert("customers", item_dict)
-    return created
+    with store._lock:
+        new_id = generate_next_customer_id()
+        item_dict = payload.model_dump()
+        item_dict["id"] = new_id
+        created = store.insert("customers", item_dict)
+        return created
 
 @router.put("/{customer_id}", response_model=CustomerResponse)
 def update_customer(customer_id: str, payload: CustomerUpdate):
-    existing = store.get_by_id("customers", customer_id)
-    if not existing:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Customer with ID '{customer_id}' not found."
-        )
-    
-    update_data = {k: v for k, v in payload.model_dump().items() if v is not None}
-    updated = store.update("customers", customer_id, update_data)
-    return updated
+    with store._lock:
+        existing = store.get_by_id("customers", customer_id)
+        if not existing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Customer with ID '{customer_id}' not found."
+            )
+
+        update_data = {k: v for k, v in payload.model_dump().items() if v is not None}
+        updated = store.update("customers", customer_id, update_data)
+        return updated
 
 @router.delete("/{customer_id}")
 def delete_customer(customer_id: str):
-    existing = store.get_by_id("customers", customer_id)
-    if not existing:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Customer with ID '{customer_id}' not found."
-        )
-
-    # Deletion guard: Check if customer has an ongoing rental
-    rentals = store.get_all("rentals")
-    for r in rentals:
-        if r.get("customer_id") == customer_id and r.get("rental_status") == "Ongoing":
+    with store._lock:
+        existing = store.get_by_id("customers", customer_id)
+        if not existing:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Cannot delete customer '{customer_id}' because they currently have an ongoing rental ({r.get('id')})."
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Customer with ID '{customer_id}' not found."
             )
 
-    store.delete("customers", customer_id)
-    return {"message": f"Customer '{customer_id}' deleted successfully.", "id": customer_id}
+        # Deletion guard: Check if customer has an ongoing rental
+        rentals = store.get_all("rentals")
+        for r in rentals:
+            if r.get("customer_id") == customer_id and r.get("rental_status") == "Ongoing":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Cannot delete customer '{customer_id}' because they currently have an ongoing rental ({r.get('id')})."
+                )
+
+        store.delete("customers", customer_id)
+        return {"message": f"Customer '{customer_id}' deleted successfully.", "id": customer_id}

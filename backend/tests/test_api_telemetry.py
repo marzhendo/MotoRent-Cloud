@@ -23,6 +23,11 @@ async def test_x_instance_id_header_injected_on_all_responses():
         assert "x-instance-id" in response.headers
         assert len(response.headers["x-instance-id"]) > 0
 
+        head_response = await client.head("/api/info")
+        assert head_response.status_code == 200
+        assert "x-instance-id" in head_response.headers
+        assert len(head_response.headers["x-instance-id"]) > 0
+
 @pytest.mark.asyncio
 async def test_root_endpoint_redirects_or_welcomes():
     transport = ASGITransport(app=app)

@@ -88,7 +88,7 @@ done
 **PowerShell (Windows):**
 ```powershell
 1..6 | ForEach-Object {
-    (Invoke-WebRequest -Uri "http://localhost:8080/api/info" -Method Head).Headers["X-Instance-Id"]
+    (Invoke-WebRequest -Uri "http://localhost:8080/api/info" -Method Head -UseBasicParsing).Headers["X-Instance-Id"]
 }
 ```
 
