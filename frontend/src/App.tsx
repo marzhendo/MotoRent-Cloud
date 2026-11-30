@@ -136,7 +136,7 @@ function AppContent() {
       case 'my-rentals':
         return 'Sewa Saya';
       case 'diagnostics':
-        return 'Diagnostik Kluster Cloud';
+        return 'Status Sistem';
       default:
         return 'Portal MotoRent';
     }
@@ -279,8 +279,8 @@ function AppContent() {
                       className="p-5 bg-white hover:border-[#EA580C] border border-[#E7E5E4] rounded-xl text-left transition-colors"
                     >
                       <Cloud className="w-5 h-5 text-[#EA580C] mb-3" aria-hidden="true" />
-                      <h2 className="font-bold text-[#141413] text-sm">Diagnostik Kluster Cloud</h2>
-                      <p className="text-xs text-[#57534E] mt-1">Inspeksi node multi-AZ dan kesehatan in-memory store.</p>
+                      <h2 className="font-bold text-[#141413] text-sm">Status Sistem</h2>
+                      <p className="text-xs text-[#57534E] mt-1">Pantau latensi API, kesehatan layanan, dan distribusi node server.</p>
                     </button>
                   </div>
 

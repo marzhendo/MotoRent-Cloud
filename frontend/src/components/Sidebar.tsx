@@ -163,14 +163,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 {!collapsed && (
                   <div className="pt-4 px-3 pb-1.5 text-[11px] font-semibold text-[#78716C]">
-                    Infrastruktur
+                    Sistem
                   </div>
                 )}
 
                 <button
                   type="button"
                   onClick={() => handleSelect('diagnostics')}
-                  title="Diagnostik Kluster Multi-AZ"
+                  title="Status Sistem & Kesehatan API"
                   aria-current={activeTab === 'diagnostics' ? 'page' : undefined}
                   className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'diagnostics'
@@ -181,7 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <Cloud className="w-4 h-4 shrink-0" aria-hidden="true" />
                   {!collapsed && (
                     <div className="flex items-center justify-between w-full">
-                      <span>Diagnostik Cloud</span>
+                      <span>Status Sistem</span>
                       <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
                     </div>
                   )}
