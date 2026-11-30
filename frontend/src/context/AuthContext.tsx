@@ -14,7 +14,6 @@ interface AuthContextType {
   loading: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
-  quickDemoLogin: (role: 'admin' | 'customer') => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
   isAdmin: boolean;
@@ -30,7 +29,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Initialize and validate session on mount
   useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem(TOKEN_KEY);
@@ -40,7 +38,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setUser(profile);
           setToken(storedToken);
         } catch {
-          // Token invalid or expired
           localStorage.removeItem(TOKEN_KEY);
           setToken(null);
           setUser(null);
@@ -66,20 +63,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setUser(res.user);
   };
 
-  const quickDemoLogin = async (role: 'admin' | 'customer') => {
-    if (role === 'admin') {
-      await login({
-        email: 'admin@motorent.cloud',
-        password: 'admin123',
-      });
-    } else {
-      await login({
-        email: 'andi@motorent.cloud',
-        password: 'password123',
-      });
-    }
-  };
-
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
@@ -92,7 +75,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     loading,
     login,
     register,
-    quickDemoLogin,
     logout,
     isAuthenticated: !!user,
     isAdmin: user?.role === 'admin',

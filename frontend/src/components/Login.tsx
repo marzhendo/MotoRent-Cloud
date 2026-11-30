@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Shield, UserCheck, ArrowLeft, Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 interface LoginProps {
   onSuccess?: () => void;
@@ -9,11 +9,10 @@ interface LoginProps {
 }
 
 export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, onBackToHome }) => {
-  const { login, quickDemoLogin } = useAuth();
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState<'admin' | 'customer' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -22,7 +21,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
     setLoading(true);
 
     try {
-      await login({ email, password });
+      await login({ email: email.trim(), password });
       onSuccess?.();
     } catch (err: any) {
       setError(err.message || 'Gagal masuk. Periksa kembali email dan kata sandi Anda.');
@@ -31,29 +30,16 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
     }
   };
 
-  const handleDemo = async (role: 'admin' | 'customer') => {
-    setError(null);
-    setDemoLoading(role);
-    try {
-      await quickDemoLogin(role);
-      onSuccess?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal masuk akun demo.');
-    } finally {
-      setDemoLoading(null);
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-[#F7F7F5] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-[#E7E5E4] shadow-lg overflow-hidden w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 min-h-[560px]">
+    <div className="min-h-dvh bg-[#F7F7F5] flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl border border-[#E7E5E4] shadow-lg overflow-hidden w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
         {/* Left Side: Asphalt Brand Panel */}
         <div className="lg:col-span-5 bg-[#141413] p-8 sm:p-10 text-white flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#262523]">
           <div>
             <button
               type="button"
               onClick={onBackToHome}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#A8A29E] hover:text-white transition-colors mb-8"
+              className="inline-flex items-center gap-2 min-h-[40px] text-xs font-semibold text-[#A8A29E] hover:text-white transition-colors mb-8"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Kembali ke Beranda</span>
@@ -71,7 +57,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
               Masuk untuk mengelola penyewaan Anda
             </h1>
             <p className="text-sm text-[#A8A29E] leading-relaxed mb-8">
-              Pesan unit motor atau mobil lebih cepat karena profil SIM Anda sudah tersimpan di akun.
+              Gunakan akun terdaftar untuk memesan armada, memantau jadwal pengembalian, atau mengakses panel operasional.
             </p>
 
             <div className="space-y-3 text-xs text-[#D6D3D1]">
@@ -81,7 +67,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
               </div>
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
-                <span>Pantau jadwal kembali dan bukti transaksi mandiri</span>
+                <span>Profil SIM tersimpan otomatis di akun penyewa</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
@@ -95,63 +81,19 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
           </div>
         </div>
 
-        {/* Right Side: Login Form & Quick Demo */}
-        <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-between bg-white">
-          <div>
-            <div className="mb-6">
+        {/* Right Side: Strict Account Login Form */}
+        <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center bg-white">
+          <div className="max-w-md w-full mx-auto">
+            <div className="mb-7">
               <h2 className="text-2xl font-extrabold text-[#141413] tracking-tight">Masuk ke Akun</h2>
-              <p className="text-xs text-[#57534E] mt-1">
-                Masukkan email terdaftar atau gunakan akun demo pengujian di bawah.
+              <p className="text-sm text-[#57534E] mt-1">
+                Masukkan alamat email dan kata sandi akun MotoRent Anda.
               </p>
             </div>
 
-            {/* Quick Demo Login Bar */}
-            <div className="mb-6 p-4 rounded-xl bg-[#F7F7F5] border border-[#E7E5E4]">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#57534E] mb-2.5 flex items-center justify-between">
-                <span>Akun Demo Pengujian</span>
-                <span className="text-[10px] font-normal text-[#78716C]">1-Klik Masuk</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={demoLoading !== null}
-                  onClick={() => handleDemo('admin')}
-                  className="p-3 rounded-lg border border-[#E7E5E4] bg-white hover:border-[#141413] active:scale-[0.98] text-[#141413] text-left transition-[border-color,transform] duration-150"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold">
-                    <Shield className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
-                    <span>Demo Admin</span>
-                  </div>
-                  <div className="text-[11px] text-[#57534E] font-mono mt-0.5 truncate">admin@motorent.cloud</div>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={demoLoading !== null}
-                  onClick={() => handleDemo('customer')}
-                  className="p-3 rounded-lg border border-[#E7E5E4] bg-white hover:border-[#141413] active:scale-[0.98] text-[#141413] text-left transition-[border-color,transform] duration-150"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold">
-                    <UserCheck className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
-                    <span>Demo Pelanggan</span>
-                  </div>
-                  <div className="text-[11px] text-[#57534E] font-mono mt-0.5 truncate">andi@motorent.cloud</div>
-                </button>
-              </div>
-            </div>
-
-            <div className="relative mb-6 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#E7E5E4]" />
-              </div>
-              <span className="relative bg-white px-3 text-[11px] font-medium text-[#78716C]">
-                atau masuk dengan email
-              </span>
-            </div>
-
             {error && (
-              <div role="alert" className="mb-4 p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <div role="alert" className="mb-5 p-3.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
@@ -167,10 +109,14 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
                     id="login-email"
                     type="email"
                     required
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    enterKeyHint="next"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@email.com"
-                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 text-sm bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-[#141413] focus:bg-white focus:border-[#141413] transition-colors"
+                    className="w-full min-h-[46px] pl-10 pr-4 py-2.5 text-sm bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-[#141413] focus:bg-white focus:border-[#141413] transition-colors"
                   />
                 </div>
               </div>
@@ -185,33 +131,35 @@ export const Login: React.FC<LoginProps> = ({ onSuccess, onNavigateToRegister, o
                     id="login-password"
                     type="password"
                     required
+                    autoComplete="current-password"
+                    enterKeyHint="done"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Masukkan kata sandi"
-                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 text-sm bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-[#141413] focus:bg-white focus:border-[#141413] transition-colors"
+                    className="w-full min-h-[46px] pl-10 pr-4 py-2.5 text-sm bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-[#141413] focus:bg-white focus:border-[#141413] transition-colors"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                disabled={loading || demoLoading !== null}
-                className="w-full min-h-[46px] py-2.5 bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.96] disabled:opacity-50 text-white font-bold rounded-lg text-sm transition-[background-color,transform] duration-150"
+                disabled={loading}
+                className="w-full min-h-[48px] mt-2 py-2.5 bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.96] disabled:opacity-50 text-white font-bold rounded-lg text-sm transition-[background-color,transform] duration-150"
               >
                 {loading ? 'Memeriksa akun...' : 'Masuk ke Akun'}
               </button>
             </form>
-          </div>
 
-          <div className="pt-6 text-center text-xs text-[#57534E]">
-            Belum punya akun?{' '}
-            <button
-              type="button"
-              onClick={onNavigateToRegister}
-              className="font-bold text-[#EA580C] hover:text-[#C2410C] underline underline-offset-2"
-            >
-              Daftar akun penyewa baru
-            </button>
+            <div className="pt-6 mt-6 border-t border-[#E7E5E4] text-center text-xs text-[#57534E]">
+              Belum punya akun penyewa?{' '}
+              <button
+                type="button"
+                onClick={onNavigateToRegister}
+                className="font-bold text-[#EA580C] hover:text-[#C2410C] underline underline-offset-2"
+              >
+                Daftar akun baru
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -7,6 +7,8 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
   }
 
   body {
@@ -14,7 +16,8 @@
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
     margin: 0;
-    min-height: 100vh;
+    min-height: 100svh;
+    overscroll-behavior: none;
   }
 
   h1, h2, h3, h4 {
@@ -31,6 +34,20 @@
   select:not(:disabled),
   label[for] {
     cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 
   button:disabled,

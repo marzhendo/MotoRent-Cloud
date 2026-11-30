@@ -253,22 +253,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               {/* Real Live Data Facts Strip */}
-              <div className="pt-6 border-t border-[#E7E5E4] grid grid-cols-3 gap-4 max-w-md">
+              <div className="pt-6 border-t border-[#E7E5E4] grid grid-cols-3 gap-3 sm:gap-6 max-w-xl">
                 <div>
-                  <span className="text-2xl font-extrabold text-[#141413] tabular-nums block">
+                  <span className="text-base sm:text-2xl font-extrabold text-[#141413] tabular-nums whitespace-nowrap block">
                     {unitTersedia}/{totalArmada || 5}
                   </span>
                   <span className="text-xs font-medium text-[#57534E]">Unit siap hari ini</span>
                 </div>
                 <div>
-                  <span className="text-2xl font-extrabold text-[#141413] tabular-nums block">
+                  <span className="text-base sm:text-2xl font-extrabold text-[#141413] tabular-nums whitespace-nowrap block">
                     {formatIDR(lowestRate)}
                   </span>
                   <span className="text-xs font-medium text-[#57534E]">Mulai per hari</span>
                 </div>
                 <div>
-                  <span className="text-2xl font-extrabold text-[#141413] tabular-nums block">
-                    07.00-22.00
+                  <span className="text-base sm:text-2xl font-extrabold text-[#141413] tabular-nums whitespace-nowrap block">
+                    07.00 - 22.00
                   </span>
                   <span className="text-xs font-medium text-[#57534E]">Jam garasi (WIB)</span>
                 </div>

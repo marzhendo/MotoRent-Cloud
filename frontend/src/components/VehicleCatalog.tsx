@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
 import {
   type Vehicle,
   type VehicleCreate,
@@ -19,26 +20,27 @@ import {
   Edit2,
   Wrench,
   CheckCircle2,
-  Clock,
-  Sparkles
+  Users,
+  X
 } from 'lucide-react';
 
 export const VehicleCatalog: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   // Filters
   const [activeCategory, setActiveCategory] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [search, setSearch] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'public' | 'admin'>('public');
 
   // Booking Modal State
   const [bookingVehicle, setBookingVehicle] = useState<Vehicle | null>(null);
   const [showBookingModal, setShowBookingModal] = useState<boolean>(false);
 
-  // Modal State
+  // Admin Create/Edit Modal State
   const [showModal, setShowModal] = useState<boolean>(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [formData, setFormData] = useState<VehicleCreate>({
@@ -51,6 +53,11 @@ export const VehicleCatalog: React.FC = () => {
   const [formSubmitting, setFormSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const showSuccessToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  };
+
   const loadVehicles = async () => {
     try {
       setLoading(true);
@@ -62,7 +69,7 @@ export const VehicleCatalog: React.FC = () => {
       );
       setVehicles(data);
     } catch (err: any) {
-      setError(err.message || 'Gagal memuat data armada');
+      setError(err.message || 'Gagal memuat data armada.');
     } finally {
       setLoading(false);
     }
@@ -72,12 +79,22 @@ export const VehicleCatalog: React.FC = () => {
     loadVehicles();
   }, [activeCategory, statusFilter]);
 
+  useEffect(() => {
+    if (!showModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showModal]);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     loadVehicles();
   };
 
   const openCreateModal = () => {
+    if (!isAdmin) return;
     setEditingVehicle(null);
     setFormData({
       model_name: '',
@@ -91,6 +108,7 @@ export const VehicleCatalog: React.FC = () => {
   };
 
   const openEditModal = (veh: Vehicle) => {
+    if (!isAdmin) return;
     setEditingVehicle(veh);
     setFormData({
       model_name: veh.model_name,
@@ -105,41 +123,48 @@ export const VehicleCatalog: React.FC = () => {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     setFormSubmitting(true);
     setFormError(null);
 
     try {
       if (editingVehicle) {
         await updateVehicle(editingVehicle.id, formData);
+        showSuccessToast(`Data unit ${formData.model_name} berhasil diperbarui.`);
       } else {
         await createVehicle(formData);
+        showSuccessToast(`Unit ${formData.model_name} berhasil didaftarkan.`);
       }
       setShowModal(false);
       await loadVehicles();
     } catch (err: any) {
-      setFormError(err.message || 'Terjadi kesalahan saat menyimpan data armada');
+      setFormError(err.message || 'Terjadi kesalahan saat menyimpan data armada.');
     } finally {
       setFormSubmitting(false);
     }
   };
 
   const handleToggleMaintenance = async (veh: Vehicle) => {
+    if (!isAdmin) return;
     const nextStatus = veh.status === 'Maintenance' ? 'Available' : 'Maintenance';
     try {
       await updateVehicle(veh.id, { status: nextStatus });
+      showSuccessToast(`Status ${veh.model_name} diubah ke ${nextStatus}.`);
       await loadVehicles();
     } catch (err: any) {
-      alert(`Gagal mengubah status: ${err.message}`);
+      setError(`Gagal mengubah status: ${err.message}`);
     }
   };
 
   const handleDelete = async (veh: Vehicle) => {
-    if (!window.confirm(`Yakin ingin menghapus unit armada ${veh.model_name} (${veh.id})?`)) return;
+    if (!isAdmin) return;
+    if (!window.confirm(`Hapus unit armada ${veh.model_name} (${veh.id})?`)) return;
     try {
       await deleteVehicle(veh.id);
+      showSuccessToast(`Unit ${veh.model_name} berhasil dihapus.`);
       await loadVehicles();
     } catch (err: any) {
-      alert(err.message);
+      setError(err.message || 'Gagal menghapus unit armada.');
     }
   };
 
@@ -152,371 +177,328 @@ export const VehicleCatalog: React.FC = () => {
   };
 
   const handleBookingSuccess = (rentalId: string) => {
-    alert(`Transaksi sewa berhasil diterbitkan dengan ID: ${rentalId}!\nStatus armada telah otomatis diperbarui menjadi Rented.`);
+    showSuccessToast(`Pemesanan ${rentalId} berhasil dikonfirmasi.`);
     loadVehicles();
   };
 
   return (
     <div className="space-y-6">
-      {/* Top Banner and Mode Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+      {toast && (
+        <div role="status" className="fixed bottom-6 right-6 z-50 bg-[#141413] text-white px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-3 border border-white/10">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+          <span className="text-xs font-semibold">{toast}</span>
+        </div>
+      )}
+
+      {/* Top Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-[#E7E5E4]">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Armada Rental Kendaraan</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Pusat katalog unit motor dan mobil, pemantauan ketersediaan langsung, dan manajemen tarif harian.
+          <h2 className="text-xl font-extrabold text-[#141413] tracking-tight">
+            {isAdmin ? 'Master Armada Kendaraan' : 'Katalog Armada Siap Sewa'}
+          </h2>
+          <p className="text-sm text-[#57534E] mt-1">
+            {isAdmin
+              ? 'Kelola daftar unit motor dan mobil, tarif harian, serta status perawatan armada.'
+              : 'Pilih motor atau mobil yang tersedia untuk langsung menjadwalkan pemesanan.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Mode Switcher */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-semibold">
-            <button
-              onClick={() => setViewMode('public')}
-              className={`px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === 'public'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Katalog Publik
-            </button>
-            <button
-              onClick={() => setViewMode('admin')}
-              className={`px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                viewMode === 'admin'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Manajemen Admin
-            </button>
-          </div>
-
-          {viewMode === 'admin' && (
-            <button
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-sm transition-all text-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Tambah Unit
-            </button>
-          )}
-        </div>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.96] text-white font-bold rounded-lg text-xs transition-[background-color,transform] duration-150 shrink-0"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Tambah Unit</span>
+          </button>
+        )}
       </div>
 
-      {/* Filter and Category Row */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Category Pills */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <button
-            onClick={() => setActiveCategory('')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-              activeCategory === ''
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Semua Kategori
-          </button>
-          <button
-            onClick={() => setActiveCategory('Motor')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-              activeCategory === 'Motor'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Bike className="w-3.5 h-3.5" />
-            Motor
-          </button>
-          <button
-            onClick={() => setActiveCategory('Mobil')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-              activeCategory === 'Mobil'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Car className="w-3.5 h-3.5" />
-            Mobil
-          </button>
+      {/* Filter Row */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="inline-flex items-center bg-white p-1 rounded-xl border border-[#E7E5E4] self-start">
+          {[
+            { id: '', label: 'Semua' },
+            { id: 'Motor', label: 'Motor' },
+            { id: 'Mobil', label: 'Mobil' }
+          ].map((cat) => (
+            <button
+              key={cat.id || 'all'}
+              type="button"
+              onClick={() => setActiveCategory(cat.id)}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                activeCategory === cat.id
+                  ? 'bg-[#141413] text-white'
+                  : 'text-[#57534E] hover:text-[#141413]'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
         </div>
 
-        {/* Search & Status Filter */}
         <div className="flex items-center gap-2.5 w-full md:w-auto">
           <form onSubmit={handleSearchSubmit} className="relative flex-1 md:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <label htmlFor="catalog-search" className="sr-only">Cari armada atau plat nomor</label>
+            <Search className="w-4 h-4 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
+              id="catalog-search"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari armada / plat..."
-              className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="w-full min-h-[42px] pl-9 pr-3 py-1.5 bg-white border border-[#E7E5E4] rounded-lg text-xs text-[#141413] focus:border-[#141413]"
             />
           </form>
 
           <select
+            aria-label="Filter status kendaraan"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-blue-500"
+            className="min-h-[42px] px-3 py-1.5 bg-white border border-[#E7E5E4] rounded-lg text-xs font-semibold text-[#141413] focus:border-[#141413]"
           >
             <option value="">Semua Status</option>
-            <option value="Available">Available (Tersedia)</option>
-            <option value="Rented">Rented (Sedang Sewa)</option>
-            <option value="Maintenance">Maintenance</option>
+            <option value="Available">Tersedia</option>
+            <option value="Rented">Sedang Disewa</option>
+            <option value="Maintenance">Perawatan</option>
           </select>
 
           <button
+            type="button"
             onClick={loadVehicles}
-            title="Refresh Data"
-            className="p-1.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+            aria-label="Muat ulang armada"
+            title="Muat ulang armada"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center bg-white border border-[#E7E5E4] hover:bg-[#F7F7F5] rounded-lg text-[#57534E] hover:text-[#141413] transition-colors shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Error Alert */}
       {error && (
-        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          <AlertCircle className="w-5 h-5 flex-shrink-0" />
-          <span>{error}</span>
+        <div role="alert" className="flex items-center justify-between gap-3 p-4 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-[#B91C1C] text-xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError(null)} className="font-bold">Tutup</button>
         </div>
       )}
 
-      {/* ================= VIEW MODE 1: PUBLIC VEHICLE CATALOG (CARDS) ================= */}
-      {viewMode === 'public' && (
+      {/* CUSTOMER VIEW: STRICT RENTAL CATALOG CARDS ONLY */}
+      {!isAdmin && (
         <div>
           {loading && vehicles.length === 0 ? (
-            <div className="bg-white p-12 text-center text-slate-400 rounded-xl border border-slate-200">
+            <div className="bg-white p-12 text-center text-[#57534E] rounded-xl border border-[#E7E5E4] text-sm">
               Memuat katalog armada...
             </div>
           ) : vehicles.length === 0 ? (
-            <div className="bg-white p-12 text-center text-slate-400 rounded-xl border border-slate-200">
+            <div className="bg-white p-12 text-center text-[#57534E] rounded-xl border border-[#E7E5E4] text-sm">
               Tidak ada unit armada yang sesuai filter.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {vehicles.map((veh) => (
-                <div
-                  key={veh.id}
-                  className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between"
-                >
-                  <div>
-                    {/* Vehicle Photography */}
-                    <div className="relative aspect-[16/10] bg-slate-900 overflow-hidden flex items-center justify-center p-3">
-                      {veh.image_url ? (
-                        <img
-                          src={veh.image_url}
-                          alt={veh.model_name}
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                          }}
-                        />
-                      ) : (
-                        <div className="text-slate-600 flex flex-col items-center">
-                          {veh.category === 'Motor' ? <Bike className="w-12 h-12" /> : <Car className="w-12 h-12" />}
+              {vehicles.map((veh) => {
+                const isAvailable = veh.status === 'Available';
+                return (
+                  <article
+                    key={veh.id}
+                    className="group bg-white rounded-2xl border border-[#E7E5E4] hover:border-[#D6D3D1] transition-colors flex flex-col justify-between p-4"
+                  >
+                    <div>
+                      <div className="aspect-[16/10] bg-[#F7F7F5] rounded-xl overflow-hidden flex items-center justify-center p-4 img-outline-light">
+                        {veh.image_url ? (
+                          <img
+                            src={veh.image_url}
+                            alt={veh.model_name}
+                            width={800}
+                            height={480}
+                            className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-300"
+                          />
+                        ) : veh.category === 'Motor' ? (
+                          <Bike className="w-10 h-10 text-[#78716C]" aria-hidden="true" />
+                        ) : (
+                          <Car className="w-10 h-10 text-[#78716C]" aria-hidden="true" />
+                        )}
+                      </div>
+
+                      <div className="pt-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#57534E]">
+                            {veh.category} &middot; <span className="font-mono text-[#141413]">{veh.plate_number}</span>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
+                              isAvailable
+                                ? 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
+                                : veh.status === 'Rented'
+                                ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+                                : 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]'
+                            }`}
+                          >
+                            {isAvailable ? 'Tersedia' : veh.status === 'Rented' ? 'Disewa' : 'Perawatan'}
+                          </span>
                         </div>
-                      )}
 
-                      {/* Floating Category Badge */}
-                      <div className="absolute top-3 left-3">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900/80 backdrop-blur-md text-white border border-white/10">
-                          {veh.category === 'Motor' ? <Bike className="w-3.5 h-3.5 text-blue-400" /> : <Car className="w-3.5 h-3.5 text-blue-400" />}
-                          {veh.category}
-                        </span>
-                      </div>
-
-                      {/* Floating Status Badge */}
-                      <div className="absolute top-3 right-3">
-                        {veh.status === 'Available' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/90 text-white backdrop-blur-md shadow-xs">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Tersedia
-                          </span>
-                        )}
-                        {veh.status === 'Rented' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/90 text-white backdrop-blur-md shadow-xs">
-                            <Clock className="w-3 h-3" />
-                            Sedang Disewa
-                          </span>
-                        )}
-                        {veh.status === 'Maintenance' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/90 text-white backdrop-blur-md shadow-xs">
-                            <Wrench className="w-3 h-3" />
-                            Perawatan
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="p-6 space-y-4">
-                      {/* Vehicle Title & Plate */}
-                      <div>
-                        <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+                        <h3 className="text-lg font-bold text-[#141413] tracking-tight">
                           {veh.model_name}
                         </h3>
-                        <div className="mt-1 flex items-center gap-2 text-xs font-mono text-slate-500">
-                          <span className="px-2 py-0.5 bg-slate-100 rounded border border-slate-200 font-semibold text-slate-700">
-                            {veh.plate_number}
+
+                        <div className="flex items-center gap-4 text-xs text-[#57534E]">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="w-3.5 h-3.5 text-[#78716C]" aria-hidden="true" />
+                            {veh.seats || (veh.category === 'Motor' ? 2 : 7)} Kursi
                           </span>
-                          <span>•</span>
-                          <span>ID: {veh.id}</span>
+                          <span>{veh.transmission || (veh.category === 'Motor' ? 'Matic' : 'Manual')}</span>
                         </div>
                       </div>
-
-                      {/* Pricing */}
-                      <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between">
-                        <span className="text-xs text-slate-400 font-medium">Tarif Harian</span>
-                        <span className="text-xl font-extrabold text-blue-600">
-                          {formatIDR(veh.daily_rate)}
-                          <span className="text-xs font-normal text-slate-400"> /hari</span>
-                        </span>
-                      </div>
                     </div>
-                  </div>
 
-                  {/* Card Action */}
-                  <div className="px-6 py-4 bg-slate-50 border-t border-slate-100">
-                    <button
-                      disabled={veh.status !== 'Available'}
-                      onClick={() => {
-                        setBookingVehicle(veh);
-                        setShowBookingModal(true);
-                      }}
-                      className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                        veh.status === 'Available'
-                          ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm'
-                          : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      <Sparkles className="w-4 h-4" />
-                      {veh.status === 'Available' ? 'Sewa Sekarang' : 'Tidak Tersedia'}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                    <div className="mt-5 pt-4 border-t border-[#E7E5E4] flex items-center justify-between gap-3">
+                      <div>
+                        <span className="text-lg font-extrabold text-[#141413] tabular-nums">
+                          {formatIDR(veh.daily_rate)}
+                        </span>
+                        <span className="text-xs text-[#57534E]"> / hari</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!isAvailable}
+                        onClick={() => {
+                          setBookingVehicle(veh);
+                          setShowBookingModal(true);
+                        }}
+                        className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold transition-[background-color,transform] duration-150 ${
+                          isAvailable
+                            ? 'bg-[#141413] hover:bg-[#EA580C] active:scale-[0.96] text-white'
+                            : 'bg-[#F7F7F5] text-[#78716C] border border-[#E7E5E4]'
+                        }`}
+                      >
+                        {isAvailable ? 'Pesan Unit Ini' : 'Tidak Tersedia'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= VIEW MODE 2: ADMIN FLEET MANAGEMENT (TABLE) ================= */}
-      {viewMode === 'admin' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* ADMIN VIEW: FLEET MANAGEMENT TABLE */}
+      {isAdmin && (
+        <div className="bg-white rounded-xl border border-[#E7E5E4] overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-semibold">
+            <table className="w-full text-left text-sm text-[#57534E]">
+              <thead className="bg-[#F7F7F5] border-b border-[#E7E5E4] text-xs uppercase tracking-wider text-[#57534E] font-bold">
                 <tr>
-                  <th className="px-6 py-4">ID Unit</th>
-                  <th className="px-6 py-4">Model Kendaraan</th>
-                  <th className="px-6 py-4">Kategori</th>
-                  <th className="px-6 py-4">Plat Nomor</th>
-                  <th className="px-6 py-4">Tarif / Hari</th>
-                  <th className="px-6 py-4">Status Operasional</th>
-                  <th className="px-6 py-4 text-right">Aksi</th>
+                  <th className="px-5 py-3.5">ID</th>
+                  <th className="px-5 py-3.5">Unit Armada</th>
+                  <th className="px-5 py-3.5">Kategori</th>
+                  <th className="px-5 py-3.5">Tarif / Hari</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E7E5E4]">
                 {loading && vehicles.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
+                    <td colSpan={6} className="px-5 py-12 text-center text-[#78716C]">
                       Memuat daftar armada...
                     </td>
                   </tr>
                 ) : vehicles.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
+                    <td colSpan={6} className="px-5 py-12 text-center text-[#78716C]">
                       Tidak ada data armada yang sesuai filter.
                     </td>
                   </tr>
                 ) : (
                   vehicles.map((veh) => (
-                    <tr key={veh.id} className="hover:bg-slate-50/75 transition-colors">
-                      <td className="px-6 py-4 font-mono font-medium text-slate-800">
+                    <tr key={veh.id} className="hover:bg-[#F7F7F5]/60 transition-colors">
+                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#141413]">
                         {veh.id}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-9 rounded-lg bg-slate-900 overflow-hidden flex items-center justify-center shrink-0 border border-slate-800">
+                          <div className="w-12 h-9 rounded-lg bg-[#F7F7F5] border border-[#E7E5E4] overflow-hidden flex items-center justify-center shrink-0 p-0.5">
                             {veh.image_url ? (
-                              <img
-                                src={veh.image_url}
-                                alt={veh.model_name}
-                                className="w-full h-full object-contain p-0.5"
-                                onError={(e) => {
-                                  (e.target as HTMLElement).style.display = 'none';
-                                }}
-                              />
+                              <img src={veh.image_url} alt={veh.model_name} className="w-full h-full object-contain" />
+                            ) : veh.category === 'Motor' ? (
+                              <Bike className="w-4 h-4 text-[#78716C]" aria-hidden="true" />
                             ) : (
-                              veh.category === 'Motor' ? <Bike className="w-4 h-4 text-slate-400" /> : <Car className="w-4 h-4 text-slate-400" />
+                              <Car className="w-4 h-4 text-[#78716C]" aria-hidden="true" />
                             )}
                           </div>
                           <div>
-                            <div className="font-semibold text-slate-900">{veh.model_name}</div>
-                            <div className="text-[11px] text-slate-400 font-mono">Plat: {veh.plate_number}</div>
+                            <div className="font-bold text-[#141413] text-sm">{veh.model_name}</div>
+                            <div className="text-xs text-[#78716C] font-mono">{veh.plate_number}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
-                          {veh.category === 'Motor' ? <Bike className="w-3 h-3 text-blue-600" /> : <Car className="w-3 h-3 text-blue-600" />}
-                          {veh.category}
-                        </span>
+                      <td className="px-5 py-3.5 text-xs font-semibold text-[#141413]">
+                        {veh.category}
                       </td>
-                      <td className="px-6 py-4 font-mono font-semibold text-slate-700">
-                        {veh.plate_number}
-                      </td>
-                      <td className="px-6 py-4 font-semibold text-blue-600">
+                      <td className="px-5 py-3.5 font-bold text-[#141413] tabular-nums">
                         {formatIDR(veh.daily_rate)}
                       </td>
-                      <td className="px-6 py-4">
-                        {veh.status === 'Available' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Available
-                          </span>
-                        )}
-                        {veh.status === 'Rented' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                            <Clock className="w-3.5 h-3.5" />
-                            Rented
-                          </span>
-                        )}
-                        {veh.status === 'Maintenance' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
-                            <Wrench className="w-3.5 h-3.5" />
-                            Maintenance
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right space-x-2">
-                        <button
-                          onClick={() => handleToggleMaintenance(veh)}
-                          title={veh.status === 'Maintenance' ? 'Kembalikan ke Available' : 'Set ke Maintenance'}
-                          className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                            veh.status === 'Maintenance'
-                              ? 'text-emerald-600 border-emerald-200 hover:bg-emerald-50'
-                              : 'text-amber-600 border-amber-200 hover:bg-amber-50'
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
+                            veh.status === 'Available'
+                              ? 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
+                              : veh.status === 'Rented'
+                              ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+                              : 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]'
                           }`}
                         >
-                          <Wrench className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => openEditModal(veh)}
-                          title="Edit Armada"
-                          className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(veh)}
-                          title="Hapus Unit"
-                          className="p-1.5 text-rose-600 border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                          {veh.status === 'Available' ? 'Tersedia' : veh.status === 'Rented' ? 'Disewa' : 'Perawatan'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {veh.status === 'Available' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBookingVehicle(veh);
+                                setShowBookingModal(true);
+                              }}
+                              className="min-h-[36px] px-2.5 py-1 bg-[#141413] hover:bg-[#EA580C] text-white rounded-md text-xs font-bold transition-colors"
+                            >
+                              Sewakan
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleMaintenance(veh)}
+                            aria-label={veh.status === 'Maintenance' ? 'Kembalikan ke Tersedia' : 'Atur ke Perawatan'}
+                            title={veh.status === 'Maintenance' ? 'Kembalikan ke Tersedia' : 'Atur ke Perawatan'}
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-[#E7E5E4] text-[#B45309] hover:bg-[#FFFBEB] transition-colors"
+                          >
+                            <Wrench className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(veh)}
+                            aria-label={`Edit ${veh.model_name}`}
+                            title="Edit Armada"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-[#E7E5E4] text-[#141413] hover:bg-[#F7F7F5] transition-colors"
+                          >
+                            <Edit2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(veh)}
+                            aria-label={`Hapus ${veh.model_name}`}
+                            title="Hapus Unit"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-[#E7E5E4] text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -527,52 +509,56 @@ export const VehicleCatalog: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Dialog for Add / Edit Vehicle */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-lg">
-                {editingVehicle ? `Edit Armada (${editingVehicle.id})` : 'Pendaftaran Unit Armada Baru'}
+      {/* Admin Add/Edit Modal */}
+      {isAdmin && showModal && (
+        <div role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E7E5E4] bg-[#F7F7F5] flex items-center justify-between">
+              <h3 id="vehicle-modal-title" className="font-extrabold text-[#141413] text-base">
+                {editingVehicle ? `Edit Armada (${editingVehicle.id})` : 'Tambah Unit Armada Baru'}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-lg cursor-pointer"
+                aria-label="Tutup modal"
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#57534E] hover:text-[#141413] rounded-lg"
               >
-                ✕
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
               {formError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-xs">
+                <div role="alert" className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[#B91C1C] text-xs">
                   {formError}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Model Kendaraan *
+                <label htmlFor="veh-model" className="block text-xs font-bold text-[#141413] mb-1">
+                  Model Kendaraan
                 </label>
                 <input
+                  id="veh-model"
                   type="text"
                   required
                   value={formData.model_name}
                   onChange={(e) => setFormData({ ...formData, model_name: e.target.value })}
-                  placeholder="Contoh: Yamaha NMAX 155 / Toyota Avanza"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  placeholder="Contoh: Honda PCX 160"
+                  className="w-full min-h-[42px] px-3.5 py-2 bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                    Kategori *
+                  <label htmlFor="veh-cat" className="block text-xs font-bold text-[#141413] mb-1">
+                    Kategori
                   </label>
                   <select
+                    id="veh-cat"
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
+                    className="w-full min-h-[42px] px-3 py-2 bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
                   >
                     <option value="Motor">Motor</option>
                     <option value="Mobil">Mobil</option>
@@ -580,71 +566,76 @@ export const VehicleCatalog: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                    Plat Nomor *
+                  <label htmlFor="veh-plate" className="block text-xs font-bold text-[#141413] mb-1">
+                    Plat Nomor
                   </label>
                   <input
+                    id="veh-plate"
                     type="text"
                     required
                     value={formData.plate_number}
                     onChange={(e) => setFormData({ ...formData, plate_number: e.target.value })}
-                    placeholder="Contoh: R 1234 AB"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    placeholder="R 1234 AB"
+                    className="w-full min-h-[42px] px-3.5 py-2 font-mono bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Tarif Sewa Harian (IDR) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={10000}
-                  step={5000}
-                  value={formData.daily_rate}
-                  onChange={(e) => setFormData({ ...formData, daily_rate: parseInt(e.target.value) || 0 })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="veh-rate" className="block text-xs font-bold text-[#141413] mb-1">
+                    Tarif Harian (IDR)
+                  </label>
+                  <input
+                    id="veh-rate"
+                    type="number"
+                    required
+                    min={10000}
+                    step={5000}
+                    value={formData.daily_rate}
+                    onChange={(e) => setFormData({ ...formData, daily_rate: parseInt(e.target.value) || 0 })}
+                    className="w-full min-h-[42px] px-3.5 py-2 tabular-nums bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="veh-status" className="block text-xs font-bold text-[#141413] mb-1">
+                    Status
+                  </label>
+                  <select
+                    id="veh-status"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                    className="w-full min-h-[42px] px-3 py-2 bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
+                  >
+                    <option value="Available">Tersedia</option>
+                    <option value="Rented">Disewa</option>
+                    <option value="Maintenance">Perawatan</option>
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Status Operasional
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500"
-                >
-                  <option value="Available">Available (Tersedia)</option>
-                  <option value="Rented">Rented (Sedang Disewa)</option>
-                  <option value="Maintenance">Maintenance (Perawatan)</option>
-                </select>
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-3">
+              <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 border border-[#E7E5E4] rounded-lg text-sm font-semibold text-[#57534E] hover:bg-[#F7F7F5]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 text-white rounded-lg text-sm font-medium shadow-sm transition-all cursor-pointer"
+                  className="min-h-[44px] px-5 py-2 bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.96] disabled:opacity-50 text-white rounded-lg text-sm font-bold transition-[background-color,transform] duration-150"
                 >
-                  {formSubmitting ? 'Menyimpan...' : editingVehicle ? 'Simpan Perubahan' : 'Daftarkan Armada'}
+                  {formSubmitting ? 'Menyimpan...' : editingVehicle ? 'Simpan Perubahan' : 'Simpan Unit'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-      {/* Booking Transaction Modal (Multi-Entity) */}
+
       <BookingModal
         vehicle={bookingVehicle}
         isOpen={showBookingModal}

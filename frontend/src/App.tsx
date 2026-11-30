@@ -9,14 +9,15 @@ import { CloudDiagnostics } from './components/CloudDiagnostics';
 import { Login } from './components/Login';
 import { Register } from './components/Register';
 import { fetchSystemInfo, fetchRentals, fetchVehicles, fetchCustomers, type SystemInfo } from './api';
-import { Car, FileText, Cloud, Globe } from 'lucide-react';
+import { Car, FileText, Cloud, Globe, Menu } from 'lucide-react';
 
 function AppContent() {
-  const { user, isAuthenticated, isAdmin, isCustomer } = useAuth();
+  const { user, loading, isAuthenticated, isAdmin, isCustomer } = useAuth();
   const [view, setView] = useState<'app' | 'login' | 'register'>('app');
   const [portalMode, setPortalMode] = useState<'portal' | 'public'>('portal');
   const [activeTab, setActiveTab] = useState<'dashboard' | 'catalog' | 'customers' | 'rentals' | 'my-rentals' | 'diagnostics'>('dashboard');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [pendingVehicleId, setPendingVehicleId] = useState<string | null>(null);
   const [activeRentalCount, setActiveRentalCount] = useState<number>(0);
@@ -30,23 +31,39 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchRentals('Ongoing', isCustomer ? (user?.customer_id || undefined) : undefined)
-        .then((res) => setActiveRentalCount(res.length))
-        .catch(() => setActiveRentalCount(0));
+    if (!isAuthenticated) {
+      setActiveTab('dashboard');
+      setPortalMode('portal');
+      setMobileMenuOpen(false);
+      return;
+    }
 
-      if (isAdmin) {
-        fetchVehicles().then((v) => setTotalVehicles(v.length)).catch(() => {});
-        fetchCustomers().then((c) => setTotalCustomers(c.length)).catch(() => {});
-      }
+    fetchRentals('Ongoing', isCustomer ? (user?.customer_id || undefined) : undefined)
+      .then((res) => setActiveRentalCount(res.length))
+      .catch(() => setActiveRentalCount(0));
+
+    if (isAdmin) {
+      fetchVehicles().then((v) => setTotalVehicles(v.length)).catch(() => {});
+      fetchCustomers().then((c) => setTotalCustomers(c.length)).catch(() => {});
     }
   }, [isAuthenticated, isCustomer, isAdmin, user]);
 
   useEffect(() => {
     if (isCustomer && (activeTab === 'customers' || activeTab === 'rentals' || activeTab === 'diagnostics')) {
-      setActiveTab('my-rentals');
+      setActiveTab('catalog');
     }
   }, [isCustomer, activeTab]);
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh bg-[#F7F7F5] flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 text-sm font-semibold text-[#57534E]">
+          <img src="/logo.svg" alt="" width={32} height={32} className="w-8 h-8 rounded-lg" />
+          <span>Memuat sesi MotoRent...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (view === 'login') {
     return (
@@ -78,14 +95,14 @@ function AppContent() {
     return (
       <div className="relative">
         {isAuthenticated && (
-          <div className="bg-[#141413] text-white px-4 py-2 text-xs font-medium flex items-center justify-between sticky top-0 z-50 border-b border-[#262523]">
-            <span>
-              Mode pratinjau publik sebagai <strong className="font-bold">{user?.name}</strong> ({isAdmin ? 'Admin' : 'Penyewa'})
+          <div className="bg-[#141413] text-white px-4 py-2 text-xs font-medium flex items-center justify-between gap-2 sticky top-0 z-50 border-b border-[#262523]">
+            <span className="truncate">
+              Pratinjau publik sebagai <strong className="font-bold">{user?.name}</strong> ({isAdmin ? 'Admin' : 'Penyewa'})
             </span>
             <button
               type="button"
               onClick={() => setPortalMode('portal')}
-              className="bg-[#EA580C] hover:bg-[#C2410C] text-white px-3.5 py-1.5 rounded-md font-bold text-xs transition-colors"
+              className="bg-[#EA580C] hover:bg-[#C2410C] text-white px-3.5 py-1.5 rounded-md font-bold text-xs transition-colors shrink-0"
             >
               Kembali ke Portal
             </button>
@@ -126,33 +143,46 @@ function AppContent() {
   };
 
   return (
-    <div className="flex h-screen bg-[#F7F7F5] text-[#141413] overflow-hidden">
+    <div className="flex h-dvh bg-[#F7F7F5] text-[#141413] overflow-hidden">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onGoToPublic={() => setPortalMode('public')}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
         activeRentalCount={activeRentalCount}
       />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-dvh overflow-hidden min-w-0">
         {/* Top Workspace Bar */}
-        <header className="h-18 bg-white border-b border-[#E7E5E4] px-6 sm:px-8 flex items-center justify-between gap-4 shrink-0 z-20">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-[#78716C] font-medium">
-              <span>MotoRent</span>
-              <span>/</span>
-              <span className="text-[#EA580C] font-semibold">{isAdmin ? 'Admin' : 'Penyewa'}</span>
+        <header className="h-18 bg-white border-b border-[#E7E5E4] px-4 sm:px-8 flex items-center justify-between gap-3 shrink-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="md:hidden min-h-[42px] min-w-[42px] flex items-center justify-center rounded-lg bg-[#F7F7F5] border border-[#E7E5E4] text-[#141413] shrink-0"
+            >
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs text-[#78716C] font-medium">
+                <span>MotoRent</span>
+                <span>/</span>
+                <span className="text-[#EA580C] font-semibold">{isAdmin ? 'Admin' : 'Penyewa'}</span>
+              </div>
+              <h1 className="text-base sm:text-xl font-extrabold text-[#141413] tracking-tight truncate">
+                {getBreadcrumbTitle()}
+              </h1>
             </div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-[#141413] tracking-tight">
-              {getBreadcrumbTitle()}
-            </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {isAdmin && (
-              <div className="hidden md:flex items-center gap-2 bg-[#F7F7F5] border border-[#E7E5E4] px-3 py-1.5 rounded-lg text-xs font-mono">
+              <div className="hidden lg:flex items-center gap-2 bg-[#F7F7F5] border border-[#E7E5E4] px-3 py-1.5 rounded-lg text-xs font-mono">
                 <span className="w-2 h-2 rounded-full bg-[#15803D]" aria-hidden="true" />
                 <span className="text-[#57534E]">Node:</span>
                 <span className="font-semibold text-[#141413] truncate max-w-[160px]">
@@ -164,14 +194,14 @@ function AppContent() {
             <button
               type="button"
               onClick={() => setPortalMode('public')}
-              className="hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 bg-[#F7F7F5] hover:bg-[#EFEEEA] text-[#141413] rounded-lg text-xs font-semibold border border-[#E7E5E4] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 bg-[#F7F7F5] hover:bg-[#EFEEEA] text-[#141413] rounded-lg text-xs font-semibold border border-[#E7E5E4] transition-colors"
             >
               <Globe className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
               <span>Web Publik</span>
             </button>
 
             <div className="flex items-center gap-2.5 pl-2 border-l border-[#E7E5E4]">
-              <div className="w-9 h-9 rounded-lg bg-[#141413] text-white font-bold flex items-center justify-center text-xs">
+              <div className="w-9 h-9 rounded-lg bg-[#141413] text-white font-bold flex items-center justify-center text-xs shrink-0">
                 {user?.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="hidden lg:block text-left">
@@ -183,7 +213,7 @@ function AppContent() {
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="flex-1 overflow-y-auto p-6 sm:p-8 bg-[#F7F7F5]">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F7F7F5]">
           <div className="max-w-7xl mx-auto space-y-6">
             {activeTab === 'dashboard' &&
               (isAdmin ? (
@@ -265,7 +295,7 @@ function AppContent() {
                         Lihat semua transaksi
                       </button>
                     </div>
-                    <RentalManagement isCustomerView={false} />
+                    <RentalManagement isCustomerView={false} compact={true} />
                   </div>
                 </div>
               ) : (
