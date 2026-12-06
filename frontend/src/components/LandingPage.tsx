@@ -281,7 +281,7 @@ export function LandingPage({
   return (
     <div className="min-h-dvh bg-white text-[#141413] flex flex-col">
       {/* Navbar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E7E5E4]">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E7E5E4] safe-top">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <a
             href="#hero"
@@ -962,14 +962,14 @@ export function LandingPage({
       {/* Customer Booking Modal */}
       {bookingVehicle && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 safe-bottom"
           onClick={() => setBookingVehicle(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-modal-title"
         >
           <div
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-[#E7E5E4]"
+            className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-[#E7E5E4] max-h-[90dvh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E7E5E4]">
@@ -1020,8 +1020,8 @@ export function LandingPage({
               </div>
             ) : (
               <form onSubmit={handleConfirmBooking} className="pt-4 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
                     <label htmlFor="landing-start-date" className="block text-xs font-semibold text-[#57534E] mb-1">
                       Tanggal Ambil
                     </label>
@@ -1031,10 +1031,10 @@ export function LandingPage({
                       min={getTodayLocalYmd()}
                       value={bookingStartDate}
                       onChange={(e) => setBookingStartDate(e.target.value || getTodayLocalYmd())}
-                      className="w-full min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413] focus:outline-none"
+                      className="w-full max-w-full min-w-0 min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-base sm:text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413] focus:outline-none"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="landing-end-date" className="block text-xs font-semibold text-[#57534E] mb-1">
                       Tanggal Kembali
                     </label>
@@ -1049,12 +1049,12 @@ export function LandingPage({
                           syncBookingDays(diffDaysYmd(bookingStartDate, e.target.value));
                         }
                       }}
-                      className="w-full min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413] focus:outline-none"
+                      className="w-full max-w-full min-w-0 min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-base sm:text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413] focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
                   <div>
                     <label htmlFor="booking-days-input" className="block text-xs font-semibold text-[#141413]">
                       Durasi Sewa

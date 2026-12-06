@@ -20,9 +20,9 @@ Konfigurasi root `vercel.json` memakai fitur **Vercel Services** agar aplikasi d
 
 ---
 
-## 2. Deployment Opsional Backend Docker di Heroku Container (Dual-Ready)
+## 2. Deployment Backend + Load Balancer di Heroku Container
 
-Jika ingin menggunakan backend Docker secara persisten memakai akun **Heroku** (`heroku.yml` sudah tersedia di root):
+Untuk mendemokan **Nginx Round-Robin Load Balancer** secara live di URL publik Heroku, file `heroku.yml` dan `Dockerfile.heroku` menjalankan **1 container dengan Nginx + 2 worker backend FastAPI (`heroku-az1-node1` port `8001` & `heroku-az2-node2` port `8002`)** yang saling sinkron pada file `store.json` serta melayani frontend statis.
 
 1. Login dan atur stack container di CLI Heroku:
    ```bash
@@ -31,10 +31,11 @@ Jika ingin menggunakan backend Docker secara persisten memakai akun **Heroku** (
    heroku stack:set container -a motorent-cloud-api
    git push heroku main
    ```
-2. Sambungkan Frontend Vercel ke Backend Heroku dengan menambahkan Environment Variable di **Vercel Project Settings -> Environment Variables**:
+2. Buka `https://motorent-cloud-api.herokuapp.com`, masuk sebagai **Admin (`admin@motorent.cloud`) -> Status Sistem -> Uji Distribusi (5x)** untuk melihat rotasi `heroku-az1-node1` dan `heroku-az2-node2` secara langsung.
+3. *(Opsional)* Jika ingin menghubungkan Frontend Vercel ke API Load Balancer Heroku, tambahkan Environment Variable di **Vercel Project Settings -> Environment Variables**:
    - Name: `VITE_API_BASE_URL`
    - Value: `https://motorent-cloud-api.herokuapp.com`
-   - Lalu lakukan **Redeploy** di Vercel agar semua permintaan `/api/*` langsung mengarah ke container Docker di Heroku.
+   - Lalu lakukan **Redeploy** di Vercel agar semua permintaan `/api/*` diarahkan ke Nginx Load Balancer di Heroku.
 
 ---
 

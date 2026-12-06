@@ -58,7 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return (
       <aside
         aria-label="Navigasi portal"
-        className={`bg-[#141413] border-r border-[#262523] text-[#D6D3D1] flex flex-col justify-between h-dvh shrink-0 transition-[width] duration-200 ${
+        className={`bg-[#141413] border-r border-[#262523] text-[#D6D3D1] flex flex-col justify-between h-dvh shrink-0 overflow-y-auto overscroll-contain safe-top transition-[width] duration-200 ${
           collapsed ? 'w-20' : 'w-68'
         }`}
       >
@@ -240,7 +240,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Bottom Utility Actions */}
-        <div className="p-3 border-t border-[#262523] space-y-1">
+        <div className="p-3 border-t border-[#262523] space-y-1 safe-bottom">
           <button
             type="button"
             onClick={() => {

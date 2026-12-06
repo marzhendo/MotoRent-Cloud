@@ -150,7 +150,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/60 backdrop-blur-xs p-3 sm:p-4 safe-bottom"
       onClick={onClose}
     >
       <div
@@ -173,7 +173,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
           {error && (
             <div role="alert" className="flex items-start gap-2 p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-[#B91C1C] text-xs">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
@@ -238,9 +238,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
           )}
 
-          {/* Date Picker */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          {/* Date Picker: stacked on narrow phones so iOS Safari native date inputs never collide */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="min-w-0">
               <label htmlFor="booking-start-date" className="block text-xs font-semibold text-[#57534E] mb-1">
                 Tanggal Ambil
               </label>
@@ -250,10 +250,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 min={todayYmd}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value || todayYmd)}
-                className="w-full min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413]"
+                className="w-full max-w-full min-w-0 min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-base sm:text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413]"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="booking-end-date" className="block text-xs font-semibold text-[#57534E] mb-1">
                 Tanggal Kembali
               </label>
@@ -268,13 +268,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     syncDays(diffDaysYmd(startDate, e.target.value));
                   }
                 }}
-                className="w-full min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413]"
+                className="w-full max-w-full min-w-0 min-h-[44px] px-3 py-2 bg-[#F7F7F7] border border-[#E7E5E4] rounded-xl text-base sm:text-sm font-medium text-[#141413] focus:bg-white focus:border-[#141413]"
               />
             </div>
           </div>
 
           {/* Integer Day Stepper */}
-          <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <div>
               <label htmlFor="booking-days" className="block text-xs font-semibold text-[#141413]">
                 Durasi Sewa

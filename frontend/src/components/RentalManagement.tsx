@@ -380,21 +380,21 @@ export const RentalManagement: React.FC<RentalManagementProps> = ({
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-[#E7E5E4]">
+            <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#E7E5E4]">
               <span className="text-xs font-semibold text-[#57534E] block">Total Transaksi</span>
-              <span className="text-2xl font-extrabold text-[#141413] tabular-nums block mt-1">{totalRentals}</span>
+              <span className="text-xl sm:text-2xl font-extrabold text-[#141413] tabular-nums block mt-1">{totalRentals}</span>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-[#E7E5E4]">
+            <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#E7E5E4]">
               <span className="text-xs font-semibold text-[#57534E] block">Sedang Berjalan</span>
-              <span className="text-2xl font-extrabold text-[#B45309] tabular-nums block mt-1">{activeRentals} Unit</span>
+              <span className="text-xl sm:text-2xl font-extrabold text-[#B45309] tabular-nums block mt-1">{activeRentals} Unit</span>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-[#E7E5E4]">
+            <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#E7E5E4]">
               <span className="text-xs font-semibold text-[#57534E] block">Selesai</span>
-              <span className="text-2xl font-extrabold text-[#15803D] tabular-nums block mt-1">{completedRentals} Unit</span>
+              <span className="text-xl sm:text-2xl font-extrabold text-[#15803D] tabular-nums block mt-1">{completedRentals} Unit</span>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-[#E7E5E4]">
+            <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#E7E5E4]">
               <span className="text-xs font-semibold text-[#57534E] block">Total Omset</span>
-              <span className="text-2xl font-extrabold text-[#EA580C] tabular-nums block mt-1">{formatIDR(totalRevenue)}</span>
+              <span className="text-xl sm:text-2xl font-extrabold text-[#EA580C] tabular-nums block mt-1 truncate">{formatIDR(totalRevenue)}</span>
             </div>
           </div>
         </>

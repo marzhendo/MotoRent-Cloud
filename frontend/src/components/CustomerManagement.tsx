@@ -353,9 +353,9 @@ export const CustomerManagement: React.FC = () => {
 
       {/* Customer History Modal */}
       {historyCustomer && (
-        <div role="dialog" aria-modal="true" aria-labelledby="history-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-4">
-          <div className="bg-white w-full max-w-2xl rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E7E5E4] flex items-center justify-between bg-[#F7F7F5]">
+        <div role="dialog" aria-modal="true" aria-labelledby="history-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-3 sm:p-4 safe-bottom">
+          <div className="bg-white w-full max-w-2xl rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+            <div className="px-5 sm:px-6 py-4 border-b border-[#E7E5E4] flex items-center justify-between bg-[#F7F7F5] shrink-0">
               <div>
                 <h3 id="history-modal-title" className="font-extrabold text-[#141413] text-base">
                   Riwayat Sewa: {historyCustomer.name} ({historyCustomer.id})
@@ -374,8 +374,8 @@ export const CustomerManagement: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-3 gap-3">
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3 bg-[#F7F7F5] rounded-xl border border-[#E7E5E4]">
                   <span className="text-xs text-[#57534E] block">Total Transaksi</span>
                   <span className="text-lg font-extrabold text-[#141413] tabular-nums">{customerRentals.length} kali</span>
@@ -401,7 +401,7 @@ export const CustomerManagement: React.FC = () => {
               ) : (
                 <div className="max-h-64 overflow-y-auto divide-y divide-[#E7E5E4] border border-[#E7E5E4] rounded-xl">
                   {customerRentals.map((r) => (
-                    <div key={r.id} className="px-4 py-3 flex items-center justify-between text-xs">
+                    <div key={r.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div>
                         <span className="font-mono font-bold text-[#141413]">{r.id}</span>
                         <span className="text-[#57534E] ml-2">Unit {r.vehicle_id} &middot; {r.duration_days} hari</span>
@@ -423,9 +423,9 @@ export const CustomerManagement: React.FC = () => {
 
       {/* Add/Edit Customer Modal */}
       {showModal && (
-        <div role="dialog" aria-modal="true" aria-labelledby="cust-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E7E5E4] bg-[#F7F7F5] flex items-center justify-between">
+        <div role="dialog" aria-modal="true" aria-labelledby="cust-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-3 sm:p-4 safe-bottom">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+            <div className="px-5 sm:px-6 py-4 border-b border-[#E7E5E4] bg-[#F7F7F5] flex items-center justify-between shrink-0">
               <h3 id="cust-modal-title" className="font-extrabold text-[#141413] text-base">
                 {editingCustomer ? `Edit Pelanggan (${editingCustomer.id})` : 'Tambah Pelanggan Baru'}
               </h3>
@@ -439,7 +439,7 @@ export const CustomerManagement: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleFormSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
               {formError && (
                 <div role="alert" className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[#B91C1C] text-xs">
                   {formError}

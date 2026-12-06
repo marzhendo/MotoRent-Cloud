@@ -1,0 +1,50 @@
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    client_max_body_size 2m;
+    access_log /dev/stdout;
+
+    client_body_temp_path /tmp/nginx_client_body;
+    proxy_temp_path /tmp/nginx_proxy;
+    fastcgi_temp_path /tmp/nginx_fastcgi;
+    uwsgi_temp_path /tmp/nginx_uwsgi;
+    scgi_temp_path /tmp/nginx_scgi;
+
+    # Multi-node FastAPI upstream inside Heroku container (Round-Robin Load Balancing)
+    upstream motorent_heroku_backend {
+        server 127.0.0.1:8001 max_fails=3 fail_timeout=10s;
+        server 127.0.0.1:8002 max_fails=3 fail_timeout=10s;
+    }
+
+    server {
+        listen __PORT__;
+        server_name _;
+
+        location / {
+            root /usr/share/nginx/html;
+            index index.html;
+            try_files $uri $uri/ /index.html;
+        }
+
+        location /api/ {
+            proxy_pass http://motorent_heroku_backend;
+            proxy_http_version 1.1;
+            proxy_connect_timeout 3s;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_pass_header X-Instance-Id;
+            add_header Cache-Control "no-store" always;
+        }
+    }
+}

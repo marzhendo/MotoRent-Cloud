@@ -204,7 +204,7 @@ function AppContent() {
 
       <div className="flex-1 flex flex-col h-dvh overflow-hidden min-w-0">
         {/* Top Workspace Bar */}
-        <header className="h-18 bg-white border-b border-[#E7E5E4] px-4 sm:px-8 flex items-center justify-between gap-3 shrink-0 z-20">
+        <header className="min-h-[4.5rem] bg-white border-b border-[#E7E5E4] px-4 sm:px-8 flex items-center justify-between gap-3 shrink-0 z-20 safe-top">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

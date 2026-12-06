@@ -599,7 +599,7 @@ export const VehicleCatalog: React.FC = () => {
 
       {/* Admin Add/Edit Modal */}
       {isAdmin && showModal && (
-        <div role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-3 sm:p-4 safe-bottom">
           <div className="bg-white w-full max-w-md rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
             <div className="px-6 py-4 border-b border-[#E7E5E4] bg-[#F7F7F5] flex items-center justify-between shrink-0">
               <h3 id="vehicle-modal-title" className="font-extrabold text-[#141413] text-base">
@@ -615,7 +615,7 @@ export const VehicleCatalog: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleFormSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
               {formError && (
                 <div role="alert" className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[#B91C1C] text-xs">
                   {formError}
@@ -637,7 +637,7 @@ export const VehicleCatalog: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="veh-cat" className="block text-xs font-bold text-[#141413] mb-1">
                     Kategori
@@ -669,7 +669,7 @@ export const VehicleCatalog: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="veh-rate" className="block text-xs font-bold text-[#141413] mb-1">
                     Tarif Harian (IDR)
@@ -679,7 +679,7 @@ export const VehicleCatalog: React.FC = () => {
                     type="number"
                     required
                     min={10000}
-                    step={5000}
+                    step={1000}
                     value={formData.daily_rate}
                     onChange={(e) => setFormData({ ...formData, daily_rate: parseInt(e.target.value) || 0 })}
                     className="w-full min-h-[42px] px-3.5 py-2 tabular-nums bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
@@ -703,7 +703,7 @@ export const VehicleCatalog: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="veh-seats" className="block text-xs font-bold text-[#141413] mb-1">
                     Kapasitas Kursi

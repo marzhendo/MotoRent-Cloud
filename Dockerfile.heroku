@@ -1,0 +1,37 @@
+# Stage 1: Build Vite frontend bundle
+FROM node:20-alpine AS frontend-builder
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 2: Multi-Node FastAPI + Nginx Round-Robin Load Balancer for Heroku Container
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    ALLOWED_ORIGINS=*
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl nginx \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY backend/app/ ./app/
+COPY backend/data/ ./data/
+COPY --from=frontend-builder /build/frontend/dist /usr/share/nginx/html
+COPY nginx/heroku.nginx.conf.template /etc/nginx/heroku.nginx.conf.template
+COPY scripts/start-heroku.sh /app/start-heroku.sh
+
+RUN sed -i 's/\r$//' /app/start-heroku.sh \
+    && chmod +x /app/start-heroku.sh \
+    && chmod -R a+rwX /app/data /usr/share/nginx/html /etc/nginx/heroku.nginx.conf.template
+
+EXPOSE 8080
+
+CMD ["/app/start-heroku.sh"]
