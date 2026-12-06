@@ -113,7 +113,14 @@ export interface LoginPayload {
   password: string;
 }
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '') + '/api';
+const HEROKU_LB_URL = 'https://motorent-cloud-lb-1547702209c5.herokuapp.com';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const rawBaseUrl =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD && !isLocalHost ? HEROKU_LB_URL : '');
+const API_BASE = rawBaseUrl.replace(/\/$/, '') + '/api';
 
 export async function fetchSystemInfo(): Promise<SystemInfo> {
   const res = await fetch(`${API_BASE}/info`);

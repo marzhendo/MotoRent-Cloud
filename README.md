@@ -1,217 +1,132 @@
-# MotoRent Cloud 🚗🏍️
-### Sistem Manajemen Penyewaan Kendaraan Terdistribusi Berbasis Cloud
-**Mata Kuliah:** CAK3EAB3 Komputasi Awan dan Terdistribusi  
-**Program Studi:** S1 Teknik Informatika  
-**Institusi:** Telkom University Purwokerto  
+# MotoRent Cloud
 
----
+Aplikasi web penyewaan motor dan mobil untuk wilayah Purwokerto, dengan pemisahan frontend, load balancer, dan beberapa instance backend yang berbagi penyimpanan data lokal tanpa database eksternal.
 
-## 📌 Ringkasan Proyek
+## Arsitektur Sistem Saat Ini
 
-**MotoRent Cloud** adalah aplikasi web penyewaan kendaraan modern dengan arsitektur terdistribusi (*decoupled architecture*) yang dirancang khusus untuk memenuhi standar mata kuliah Komputasi Awan dan Terdistribusi. 
+MotoRent Cloud memakai arsitektur hybrid PaaS dan simulasi container multi-node:
 
-Sistem ini memisahkan antarmuka pengguna (*Frontend Presentation Layer*) dan pemrosesan logika bisnis (*Backend Compute Nodes*), serta siap di-deploy pada lingkungan multi-instance dengan **Load Balancer (Round-Robin)** di cloud publik (AWS).
-
-> [!IMPORTANT]
-> **Kepatuhan Batasan Akademik Proyek Kuliah:**
-> Sesuai ketentuan tugas, sistem ini **sama sekali tidak menggunakan database eksternal** (seperti MySQL, PostgreSQL, SQLite, atau MongoDB). Seluruh persistensi data dikelola secara *in-memory* di dalam proses Python dengan proteksi *thread-safe re-entrant lock* (`threading.RLock`) dan sinkronisasi otomatis berkala ke file lokal `backend/data/store.json`.
-
----
-
-## 🚀 Fitur Utama
-
-### 1. Katalog & Manajemen Armada (*Fleet Management*)
-- Katalog interaktif untuk unit **Motor** dan **Mobil** lengkap dengan tarif sewa harian.
-- Filter kategori (*Semua*, *Motor*, *Mobil*) dan pencarian cepat berdasarkan model atau plat nomor.
-- Manajemen CRUD armada (tambah, perbarui, dan hapus unit).
-- Proteksi integritas data: unit yang sedang berstatus `Rented` tidak dapat dihapus dari sistem.
-
-### 2. Manajemen Pelanggan (*Customer Directory*)
-- Pendaftaran pelanggan dengan validasi format kontak dan nomor Surat Izin Mengemudi (SIM).
-- Skema status kelayakan pelanggan: `Active` (dapat menyewa) dan `Blacklisted` (dilarang menyewa).
-- Modal riwayat sewa individual untuk melihat seluruh transaksi masa lalu dan total biaya sewa yang telah dibelanjakan.
-- Proteksi integritas data: pelanggan yang masih memiliki transaksi sewa aktif (`Ongoing`) tidak dapat dihapus.
-
-### 3. Engine Transaksi Sewa & Pengembalian (*Rental Lifecycle*)
-- Transaksi sewa atomik multi-entitas yang mengikat Customer, Armada, dan Rental.
-- Pencegahan otomatis pemesanan ganda (*double-booking prevention*) dan penolakan pelanggan berstatus *Blacklisted*.
-- Siklus hidup transaksi lengkap:
-  - **Booking**: Menghitung total biaya sewa berdasarkan durasi hari dan mengubah status unit menjadi `Rented`.
-  - **Return (Pengembalian)**: Mencatat timestamp pengembalian, mengubah status sewa menjadi `Completed`, dan secara atomik merestorasi unit menjadi `Available`.
-  - **Cancel (Pembatalan)**: Membatalkan sewa yang sedang berlangsung dan mengembalikan unit ke status `Available`.
-
-### 4. Telemetri Cloud & Pembuktian Load Balancing
-- Middleware backend secara otomatis menyematkan header HTTP `X-Instance-Id` pada setiap respon API.
-- Indikator telemetri *real-time* di navbar antarmuka web, menampilkan identitas instance/node yang memproses request pengguna.
-- Terintegrasi dengan Nginx / AWS Application Load Balancer untuk demonstrasi algoritma **Round-Robin** secara bergantian antar-node.
-
----
-
-## 🏗️ Arsitektur Sistem
-
-```mermaid
-flowchart TD
-    User["Client / Web Browser"] -->|Static Assets /*| CDN["AWS CloudFront / S3 Bucket\n(React SPA)"]
-    User -->|API Requests /api/*| LB["Load Balancer\n(AWS ALB / Nginx Reverse Proxy)\nAlgoritma: Round-Robin"]
-    
-    subgraph Multi-AZ Compute Nodes
-        LB -->|Request #1| Node1["Backend Instance 1\n(AZ: ap-southeast-3a)\nFastAPI + In-Memory Store\nID: ec2-node1"]
-        LB -->|Request #2| Node2["Backend Instance 2\n(AZ: ap-southeast-3b)\nFastAPI + In-Memory Store\nID: ec2-node2"]
-    end
-    
-    Node1 -.->|Thread-Safe Sync| Store1["Local JSON Store\n(store.json)"]
-    Node2 -.->|Thread-Safe Sync| Store2["Local JSON Store\n(store.json)"]
+```text
+[Browser Pengguna]
+   ├── Halaman Web (/ , /tim , Portal) ──> Vercel (Vite + React SPA)
+   └── Permintaan API (/api/*)          ──> Heroku Container (Nginx Load Balancer)
+                                               ├── Round-Robin #1: heroku-az1-node1 (:8001)
+                                               └── Round-Robin #2: heroku-az2-node2 (:8002)
+                                                        │
+                                                        ▼
+                                            Penyimpanan JSON Bersama (store.json)
 ```
 
----
+- **Frontend (Vercel):** Menyajikan antarmuka publik, halaman profil tim (`/tim`), autentikasi, portal penyewa, dan panel admin ([vercel.json](vercel.json)). Saat berjalan di domain produksi non-localhost, [frontend/src/api.ts](frontend/src/api.ts) mengarahkan permintaan `/api/*` ke layanan backend Heroku (atau mengikuti `VITE_API_BASE_URL` jika diisi).
+- **Backend & Load Balancer (Heroku Container):** Satu container menjalankan Nginx reverse proxy di depan dua worker FastAPI (`heroku-az1-node1` dan `heroku-az2-node2`) menggunakan algoritma **Round-Robin** ([Dockerfile.heroku](Dockerfile.heroku), [nginx/heroku.nginx.conf.template](nginx/heroku.nginx.conf.template), [scripts/start-heroku.sh](scripts/start-heroku.sh)).
+- **Penyimpanan Data:** Seluruh data armada, pelanggan, pengguna, dan transaksi sewa dikelola di memori Python menggunakan penguncian file lintas proses (*file lock*) dan disimpan ke `backend/data/store.json` tanpa database eksternal.
 
-## 🛠️ Tech Stack
+## Fitur Utama
 
-| Layer | Komponen & Teknologi | Deskripsi |
-| :--- | :--- | :--- |
-| **Backend** | Python 3.12+, FastAPI, Uvicorn | RESTful API cepat, asinkron, dan modular |
-| **Data Layer** | In-Memory `JsonStore` (`threading.RLock`) | Mematuhi aturan proyek tanpa external database |
-| **Frontend** | React 18, Vite, TypeScript | Antarmuka SPA modern, responsif, & type-safe |
-| **Styling & UI** | Tailwind CSS v4, Lucide Icons | Desain bersih berstandar WCAG 2.2 AA Contrast |
-| **Testing** | Pytest, Pytest-Asyncio, HTTPX | 24 Automated Unit Tests (100% Passing) |
-| **Orchestration** | Docker, Docker Compose, Nginx | Simulasi Multi-Node Load Balancing lokal |
-| **Cloud Target** | AWS EC2 (Multi-AZ), ALB, S3, CloudFront | Arsitektur target produksi komputasi awan |
+1. **Halaman Publik & Pencarian Armada (`/`):** Daftar motor dan mobil lengkap dengan filter kategori (`Semua`, `Motor`, `Mobil`), pencarian unit/plat nomor, status ketersediaan, panduan rute Purwokerto, dan halaman profil tim (`/tim`).
+2. **Autentikasi & Hak Akses (Admin dan Penyewa):** Registrasi penyewa baru dengan verifikasi nomor SIM dan login berbasis JWT (`admin@motorent.cloud` untuk admin; akun penyewa terpisah untuk pelanggan).
+3. **Pemesanan Fleksibel & Portal Penyewa (`Sewa Saya`):** Pemesanan mendukung pemilih tanggal ambil dan tanggal kembali (1 sampai 90 hari), pencegahan double-booking, serta pengembalian atau pembatalan langsung oleh penyewa.
+4. **Panel Admin Operasional:**
+   - **Master Armada:** Tambah, ubah, atur perawatan, dan hapus unit kendaraan, termasuk unggah foto `.webp` atau ikon `.svg`.
+   - **Data Pelanggan & Transaksi:** Kelola status pelanggan (`Active` / `Blacklisted`), riwayat sewa, serta rekap pendapatan (*Total Omset*).
+   - **Status Sistem:** Pemeriksaan latensi 4 endpoint inti dan tombol **Uji Distribusi (5x)** untuk melihat pembagian request antar node server secara langsung.
 
----
+## Teknologi yang Digunakan
 
-## 💻 Panduan Menjalankan Secara Lokal
+- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic, PyJWT
+- **Load Balancer & Container:** Nginx, Docker, Docker Compose
+- **Hosting PaaS:** Vercel (Frontend) & Heroku Container (Nginx + Multi-Node API)
+- **Pengujian:** Pytest (35 automated tests) dan Playwright E2E
 
-### Prasyarat
-- Python 3.12 atau versi lebih baru.
-- Node.js v18+ dan npm.
+## Menjalankan Secara Lokal
 
-### 1. Menjalankan Backend (FastAPI)
+### 1. Backend (FastAPI)
+
 ```bash
-# Buka terminal dan masuk ke folder backend
 cd backend
-
-# Buat dan aktifkan virtual environment (Windows)
 python -m venv .venv
 .\.venv\Scripts\activate
-
-# (Atau jika di Linux/macOS: source .venv/bin/activate)
-
-# Install dependensi
 pip install -r requirements.txt
-
-# Jalankan server FastAPI
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-- Dokumentasi Interaktif Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- Endpoint Telemetri Node: [http://127.0.0.1:8000/api/info](http://127.0.0.1:8000/api/info)
 
-### 2. Menjalankan Frontend (React + Vite)
+### 2. Frontend (React + Vite)
+
 ```bash
-# Buka terminal baru dan masuk ke folder frontend
 cd frontend
-
-# Install dependensi node modules
 npm install
-
-# Jalankan development server
 npm run dev
 ```
-Akses aplikasi melalui browser di: [http://localhost:5173](http://localhost:5173)
 
-### 3. Menjalankan Pengujian Unit (*Automated Pytest Suite*)
+Buka `http://localhost:5173` di browser (permintaan `/api/*` otomatis diteruskan ke `http://127.0.0.1:8000`).
+
+### 3. Pengujian Otomatis
+
 ```bash
-# Dari root repository (menggunakan venv backend)
+# Build frontend
+npm --prefix frontend run build
+
+# Jalankan 35 automated test backend (memakai direktori sementara agar store.json dev aman)
 .\backend\.venv\Scripts\pytest.exe -c backend/pytest.ini backend/tests/
 ```
-*(Seluruh 24 skenario pengujian unit akan dieksekusi dan terverifikasi hijau).*
 
----
+### 4. Simulasi Multi-Node Lokal dengan Docker Compose
 
-## 🐳 Simulasi Cloud Terdistribusi & Load Balancing (Docker Compose)
+```bash
+npm --prefix frontend run build
+docker compose up --build
+```
 
-Untuk membuktikan konsep sistem terdistribusi dan *Round-Robin load balancing* pada komputer lokal:
+Akses melalui `http://localhost:8080`. Nginx akan membagi request secara bergantian antara `ec2-ap-southeast-3a-node1` dan `ec2-ap-southeast-3b-node2`.
 
-1. **Build bundle frontend produksi:**
-   ```bash
-   cd frontend
-   npm run build
-   cd ..
-   ```
-
-2. **Jalankan kluster multi-node dan load balancer:**
-   ```bash
-   docker compose up --build
-   ```
-
-3. **Layanan yang berjalan:**
-   - **Load Balancer (Nginx)**: `http://localhost:8080`
-   - **Backend Node 1**: `http://localhost:8001` (`INSTANCE_ID=ec2-ap-southeast-3a-node1`)
-   - **Backend Node 2**: `http://localhost:8002` (`INSTANCE_ID=ec2-ap-southeast-3b-node2`)
-
-4. **Uji Rotasi Round-Robin via Terminal:**
-   ```powershell
-   # PowerShell (Windows)
-   1..6 | ForEach-Object {
-       (Invoke-WebRequest -Uri "http://localhost:8080/api/info" -Method Head -UseBasicParsing).Headers["X-Instance-Id"]
-   }
-   ```
-   *Output akan berotasi bergantian antara `ec2-ap-southeast-3a-node1` dan `ec2-ap-southeast-3b-node2`.*
-
----
-
-## 📂 Struktur Direktori Proyek
+## Struktur Direktori Utama
 
 ```text
 MotoRent-Cloud/
 ├── backend/
 │   ├── app/
-│   │   ├── routers/         # Endpoint API (customers, vehicles, rentals)
-│   │   ├── engine.py        # Business logic deep module transaksi sewa
-│   │   ├── main.py          # Entrypoint FastAPI & telemetry middleware
-│   │   ├── schemas.py       # Validasi skema data Pydantic
-│   │   └── store.py         # Thread-safe in-memory store & JSON sync
-│   ├── data/
-│   │   └── store.json       # Seed & persistent snapshot data lokal
-│   ├── tests/               # 24 Automated unit tests
-│   ├── Dockerfile           # Kontainerisasi backend produksi
-│   └── requirements.txt
+│   │   ├── routers/          # Endpoint auth, vehicles, customers, rentals
+│   │   ├── engine.py         # Aturan transaksi sewa & pengembalian
+│   │   ├── main.py           # Konfigurasi FastAPI, CORS, dan /api/info
+│   │   ├── schemas.py        # Validasi data & sanitasi gambar WebP/SVG
+│   │   └── store.py          # Penyimpanan JSON & sinkronisasi antar proses
+│   ├── data/store.json       # Snapshot data lokal
+│   ├── tests/                # 35 unit & integration test (Pytest)
+│   └── Dockerfile            # Image backend untuk Docker Compose
 ├── frontend/
 │   ├── src/
-│   │   ├── components/      # Komponen UI (Katalog, Pelanggan, Transaksi)
-│   │   ├── api.ts           # Client API & fetch wrapper
-│   │   ├── App.tsx          # Main shell & tab switcher
-│   │   └── tokens.css       # Design system tokens (WCAG AA compliant)
+│   │   ├── components/       # LandingPage, TeamProfile, Login, Register, Portal Admin/Penyewa
+│   │   ├── utils/            # Helper tanggal & validasi durasi sewa
+│   │   ├── api.ts            # Client API & pemilihan URL backend (lokal vs Heroku)
+│   │   └── App.tsx           # Routing halaman & workspace utama
 │   └── package.json
 ├── nginx/
-│   └── nginx.conf           # Konfigurasi reverse proxy & load balancer
-├── docs/adr/                # Architectural Decision Records (ADRs)
-├── docker-compose.yml       # Simulasi multi-node cloud lokal
-├── DEPLOYMENT.md            # Panduan lengkap deployment produksi AWS
-├── SPEC.md                  # Spesifikasi teknis formal sistem
-├── GLOSSARY.md              # Kamus domain model & terminologi
-└── README.md                # Dokumentasi utama proyek
+│   ├── nginx.conf            # Config Nginx untuk Docker Compose lokal
+│   └── heroku.nginx.conf.template  # Config Nginx Round-Robin di Heroku
+├── scripts/
+│   └── start-heroku.sh       # Menjalankan 2 node FastAPI + Nginx di container Heroku
+├── Dockerfile.heroku         # Multi-stage build container untuk Heroku
+├── heroku.yml                # Konfigurasi deploy container Heroku
+├── vercel.json               # Konfigurasi Vercel Services
+├── docker-compose.yml        # Kluster simulasi lokal
+├── DEPLOYMENT.md             # Panduan deploy Vercel, Heroku, & Docker
+└── README.md
 ```
 
----
+## Tim Pengembang (Kelompok Baja Hitam - IF-12-02)
 
-## 📚 Tautan Dokumentasi Terkait
+Telkom University Purwokerto - S1 Teknik Informatika:
 
-- 📘 [Panduan Deployment AWS & Analisis Kuliah (DEPLOYMENT.md)](DEPLOYMENT.md)
-- 📋 [Dokumen Spesifikasi Teknis Lengkap (SPEC.md)](SPEC.md)
-- 📖 [Kamus Istilah Domain Model (GLOSSARY.md)](GLOSSARY.md)
+| No | Nama Lengkap | NIM | Peran |
+| :-: | :--- | :--- | :--- |
+| 1 | Marzhendo Galang Saputra | 103112400102 | Frontend UI/UX & System Integration |
+| 2 | Ryan Muhammad Saputra | 103112400109 | Backend API & Multi-Node Infrastructure |
+| 3 | Aedil Riski Ansyah | 103112400101 | Cloud Architecture & Quality Assurance |
+| 4 | Ma'ruf Sariffudin | 103112400128 | System Analysis & Documentation |
 
----
+## Dokumentasi Tambahan
 
-## 👥 Anggota Kelompok
-
-Proyek tugas besar ini dikerjakan oleh Kelompok dari kelas Komputasi Awan dan Terdistribusi:
-
-| No | Nama Lengkap | NIM | 
-| :-: | :--- | :--- | 
-| 1 | Marzhendo Galang Saputra | 103112400102 | 
-| 2 | Aedil Riski Ansyah | 103112400101 | 
-| 3 | Ryan Muhammad Saputra | 103112400109 |
-| 4 | Maruf Sarifudin | 103112400128 | 
-
----
-*Dikembangkan untuk Tugas Praktikum Komputasi Awan dan Terdistribusi — Telkom University Purwokerto.*
+- [DEPLOYMENT.md](DEPLOYMENT.md): Langkah deployment Vercel, Heroku Container, dan simulasi Docker.
+- [docs/TEST_CASES.md](docs/TEST_CASES.md): Daftar skenario pengujian backend dan E2E.
+- [GLOSSARY.md](GLOSSARY.md): Ringkasan istilah entitas dan infrastruktur.
