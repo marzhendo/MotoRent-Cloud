@@ -68,7 +68,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={() => {
-                onGoToPublic();
+                if (isAdmin) {
+                  onGoToPublic();
+                } else {
+                  handleSelect('catalog');
+                }
                 onCloseMobile?.();
               }}
               className="flex items-center gap-3 overflow-hidden text-left"
@@ -241,18 +245,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Bottom Utility Actions */}
         <div className="p-3 border-t border-[#262523] space-y-1 safe-bottom">
-          <button
-            type="button"
-            onClick={() => {
-              onGoToPublic();
-              onCloseMobile?.();
-            }}
-            title="Lihat Halaman Publik"
-            className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 text-xs font-semibold text-[#A8A29E] hover:text-white hover:bg-[#262523] rounded-lg transition-colors"
-          >
-            <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {!collapsed && <span>Halaman Publik</span>}
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                onGoToPublic();
+                onCloseMobile?.();
+              }}
+              title="Lihat Halaman Publik"
+              className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 text-xs font-semibold text-[#A8A29E] hover:text-white hover:bg-[#262523] rounded-lg transition-colors"
+            >
+              <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span>Halaman Publik</span>}
+            </button>
+          )}
 
           <button
             type="button"

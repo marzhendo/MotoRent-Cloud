@@ -238,14 +238,16 @@ function AppContent() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setPortalMode('public')}
-              className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 bg-[#F7F7F5] hover:bg-[#EFEEEA] text-[#141413] rounded-lg text-xs font-semibold border border-[#E7E5E4] transition-colors"
-            >
-              <Globe className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
-              <span>Web Publik</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setPortalMode('public')}
+                className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 bg-[#F7F7F5] hover:bg-[#EFEEEA] text-[#141413] rounded-lg text-xs font-semibold border border-[#E7E5E4] transition-colors"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                <span>Web Publik</span>
+              </button>
+            )}
 
             <div className="flex items-center gap-2.5 pl-2 border-l border-[#E7E5E4]">
               <div className="w-9 h-9 rounded-lg bg-[#141413] text-white font-bold flex items-center justify-center text-xs shrink-0">
