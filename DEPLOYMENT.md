@@ -4,15 +4,15 @@
 
 ---
 
-## 1. Deployment PaaS Gratis di Vercel (Tugas 12)
+## 1. Deployment PaaS Gratis di Vercel (Multi-Service — Tugas 12)
 
-Konfigurasi root `vercel.json` dan adapter Python Serverless `api/index.py` membuat aplikasi dapat langsung di-deploy **full-stack dalam 1 proyek Vercel gratis** (React Vite SPA + FastAPI serverless `/api/*` dengan penyimpanan sementara `/tmp/motorent-store.json` di runtime serverless).
+Konfigurasi root `vercel.json` memakai fitur **Vercel Services** agar aplikasi dapat langsung di-deploy **full-stack dalam 1 proyek Vercel gratis**: service `frontend` (Vite SPA dari `frontend/`) dan service `backend` (FastAPI dari `backend/app/main.py` dengan penyimpanan sementara `/tmp/motorent-store.json` di runtime serverless).
 
 1. **Hubungkan Repositori GitHub ke Vercel:**
-   - Buka [vercel.com](https://vercel.com) -> **Add New Project** -> pilih repositori `MotoRent-Cloud`.
-   - Biarkan **Framework Preset** pada `Other` (atau otomatis terbaca dari `vercel.json`):
-     - Build Command: `cd frontend && npm install && npm run build`
-     - Output Directory: `frontend/dist`
+   - Buka [vercel.com](https://vercel.com) -> **Add New Project** -> pilih repositori `MotoRent-Cloud` (Root Directory tetap `(root)`).
+   - Vercel otomatis mendeteksi multi-service `frontend` (Vite) dan `backend` (FastAPI) berdasarkan `vercel.json`:
+     - `/api/(.*)` -> diteruskan ke service `backend` (`app.main:app`).
+     - `/(.*)` -> diteruskan ke service `frontend` (Vite).
 2. **Klik Deploy & Ambil Bukti Tugas 12:**
    - Tunggu proses build selesai hingga muncul domain live `https://<nama-app>.vercel.app`.
    - Buka tab **Deployments** di dashboard Vercel untuk mengambil screenshot bukti PaaS deployment.
