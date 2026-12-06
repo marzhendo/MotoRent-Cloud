@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LandingPage } from './components/LandingPage';
+import { TeamProfile } from './components/TeamProfile';
 import { Sidebar } from './components/Sidebar';
 import { CustomerManagement } from './components/CustomerManagement';
 import { VehicleCatalog } from './components/VehicleCatalog';
@@ -13,6 +14,9 @@ import { Car, FileText, Cloud, Globe, Menu } from 'lucide-react';
 
 function AppContent() {
   const { user, loading, isAuthenticated, isAdmin, isCustomer } = useAuth();
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
   const [view, setView] = useState<'app' | 'login' | 'register'>('app');
   const [portalMode, setPortalMode] = useState<'portal' | 'public'>('portal');
   const [activeTab, setActiveTab] = useState<'dashboard' | 'catalog' | 'customers' | 'rentals' | 'my-rentals' | 'diagnostics'>('dashboard');
@@ -23,6 +27,29 @@ function AppContent() {
   const [activeRentalCount, setActiveRentalCount] = useState<number>(0);
   const [totalVehicles, setTotalVehicles] = useState<number>(0);
   const [totalCustomers, setTotalCustomers] = useState<number>(0);
+
+  const navigateTo = (path: '/' | '/tim', scrollTargetId?: string) => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setCurrentPath(path);
+    if (path === '/' && scrollTargetId) {
+      window.setTimeout(() => {
+        const el = document.getElementById(scrollTargetId);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentPath(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     fetchSystemInfo()
@@ -91,6 +118,25 @@ function AppContent() {
     );
   }
 
+  if (currentPath === '/tim') {
+    return (
+      <TeamProfile
+        onBackToHome={() => {
+          if (isAuthenticated) setPortalMode('public');
+          navigateTo('/');
+        }}
+        onRequireLogin={() => {
+          setView('login');
+        }}
+        isAuthenticated={isAuthenticated}
+        onEnterApp={() => {
+          setPortalMode('portal');
+          navigateTo('/');
+        }}
+      />
+    );
+  }
+
   if (!isAuthenticated || portalMode === 'public') {
     return (
       <div className="relative">
@@ -116,6 +162,7 @@ function AppContent() {
           }}
           onNavigateToRegister={() => setView('register')}
           onEnterApp={() => setPortalMode('portal')}
+          onOpenTeamPage={() => navigateTo('/tim')}
           pendingVehicleId={pendingVehicleId}
           onClearPendingVehicle={() => setPendingVehicleId(null)}
         />

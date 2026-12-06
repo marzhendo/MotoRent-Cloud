@@ -173,3 +173,40 @@ async def test_cancel_rental_lifecycle_success():
 
         # 3. Vehicle must be restored to Available
         assert store.get_by_id("vehicles", "VEH-002")["status"] == "Available"
+
+
+def test_create_rental_with_custom_start_date_and_arbitrary_days():
+    from datetime import datetime, timedelta, timezone
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    wib_today = datetime.now(timezone(timedelta(hours=7))).date()
+    future_date = (wib_today + timedelta(days=2)).isoformat()
+
+    res = client.post(
+        "/api/rentals",
+        json={
+            "customer_id": "CUST-001",
+            "vehicle_id": "VEH-001",
+            "duration_days": 5,
+            "start_date": future_date,
+        },
+    )
+    assert res.status_code == 201
+    data = res.json()
+    assert data["duration_days"] == 5
+    assert data["total_cost"] == data["daily_rate_snapshot"] * 5
+    assert data["expected_return_at"] > data["rented_at"]
+
+    past_date = (wib_today - timedelta(days=2)).isoformat()
+    res_past = client.post(
+        "/api/rentals",
+        json={
+            "customer_id": "CUST-002",
+            "vehicle_id": "VEH-002",
+            "duration_days": 2,
+            "start_date": past_date,
+        },
+    )
+    assert res_past.status_code == 400

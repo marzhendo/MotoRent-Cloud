@@ -24,7 +24,13 @@ class RentalEngine:
         next_num = max(existing_ids, default=0) + 1
         return f"RENT-{next_num:03d}"
 
-    def create_rental(self, customer_id: str, vehicle_id: str, duration_days: int) -> Dict[str, Any]:
+    def create_rental(
+        self,
+        customer_id: str,
+        vehicle_id: str,
+        duration_days: int,
+        start_date: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """
         Creates a new rental transaction binding Customer, Vehicle, and Rental.
         Validates customer eligibility, vehicle availability, calculates total cost,
@@ -63,9 +69,29 @@ class RentalEngine:
             total_cost = daily_rate * duration_days
 
             # 4. Generate Timestamps
-            now = datetime.now(timezone.utc)
-            rented_at = now.isoformat()
-            expected_return_at = (now + timedelta(days=duration_days)).isoformat()
+            wib_tz = timezone(timedelta(hours=7))
+            now_wib = datetime.now(wib_tz)
+            if start_date:
+                try:
+                    parsed_date = datetime.strptime(start_date, "%Y-%m-%d").date()
+                except ValueError as exc:
+                    raise ValueError("Format tanggal mulai sewa tidak valid (gunakan YYYY-MM-DD).") from exc
+                if parsed_date < now_wib.date():
+                    raise ValueError("Tanggal mulai sewa tidak boleh lebih awal dari hari ini.")
+                start_dt = datetime(
+                    parsed_date.year,
+                    parsed_date.month,
+                    parsed_date.day,
+                    now_wib.hour,
+                    now_wib.minute,
+                    now_wib.second,
+                    tzinfo=wib_tz,
+                ).astimezone(timezone.utc)
+            else:
+                start_dt = datetime.now(timezone.utc)
+
+            rented_at = start_dt.isoformat()
+            expected_return_at = (start_dt + timedelta(days=duration_days)).isoformat()
             new_id = self._generate_next_rental_id()
 
             rental_record = {

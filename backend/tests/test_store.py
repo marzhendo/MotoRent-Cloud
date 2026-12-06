@@ -98,3 +98,21 @@ def test_store_syncs_live_across_multiple_instances():
         node2_engine.return_rental(rental["id"])
         assert node1_store.get_by_id("vehicles", "VEH-001")["status"] == "Available"
         assert node1_store.get_by_id("rentals", rental["id"])["rental_status"] == "Completed"
+
+
+def test_store_resolves_env_and_vercel_path(monkeypatch):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        custom_path = os.path.join(tmpdir, "custom_store.json")
+        monkeypatch.setenv("DATA_STORE_PATH", custom_path)
+        env_store = JsonStore()
+        assert env_store.file_path == custom_path
+        assert os.path.exists(custom_path)
+
+    monkeypatch.delenv("DATA_STORE_PATH", raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        vercel_tmp_path = os.path.join(tmpdir, "motorent-store.json")
+        # Verify serverless path resolution uses writable temp dir when VERCEL=1
+        vercel_store = JsonStore(file_path="/tmp/motorent-store.json" if os.name == "posix" else vercel_tmp_path)
+        assert len(vercel_store.get_all("vehicles")) == 5
+

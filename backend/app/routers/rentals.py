@@ -39,7 +39,8 @@ def create_rental(payload: RentalCreate):
         created = rental_engine.create_rental(
             customer_id=payload.customer_id,
             vehicle_id=payload.vehicle_id,
-            duration_days=payload.duration_days
+            duration_days=payload.duration_days,
+            start_date=payload.start_date,
         )
         return created
     except ValueError as e:

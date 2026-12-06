@@ -164,3 +164,84 @@ async def test_vehicle_extended_attributes_seats_transmission_image():
 
         # Clean up
         await client.delete(f"/api/vehicles/{created['id']}")
+
+
+def test_create_vehicle_with_valid_webp_and_svg_data_uri():
+    import base64
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+
+    # Minimal valid WebP RIFF/WEBP container bytes
+    webp_bytes = b"RIFF\x1a\x00\x00\x00WEBPVP8 \x0e\x00\x00\x00\x30\x01\x00\x9d\x01\x2a\x01\x00\x01\x00\x02\x00\x34\x25"
+    webp_uri = f"data:image/webp;base64,{base64.b64encode(webp_bytes).decode('ascii')}"
+
+    res_webp = client.post(
+        "/api/vehicles",
+        json={
+            "model_name": "Yamaha YZF-R7 WebP",
+            "category": "Motor",
+            "plate_number": "R 7777 WE",
+            "daily_rate": 250000,
+            "seats": 2,
+            "transmission": "Manual",
+            "image_url": webp_uri,
+        },
+    )
+    assert res_webp.status_code == 201
+    assert res_webp.json()["image_url"] == webp_uri
+
+    # Dirty SVG with <script> and onclick handler should be sanitized cleanly
+    dirty_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onclick="alert(1)"><script>alert(2)</script><circle cx="12" cy="12" r="8"/></svg>'
+    svg_uri = f"data:image/svg+xml;base64,{base64.b64encode(dirty_svg.encode('utf-8')).decode('ascii')}"
+
+    res_svg = client.post(
+        "/api/vehicles",
+        json={
+            "model_name": "Honda Stylo SVG",
+            "category": "Motor",
+            "plate_number": "R 8888 SV",
+            "daily_rate": 110000,
+            "image_url": svg_uri,
+        },
+    )
+    assert res_svg.status_code == 201
+    stored_uri = res_svg.json()["image_url"]
+    assert stored_uri.startswith("data:image/svg+xml;base64,")
+    decoded_svg = base64.b64decode(stored_uri.split(",", 1)[1]).decode("utf-8")
+    assert "<script" not in decoded_svg.lower()
+    assert "onclick" not in decoded_svg.lower()
+    assert "<circle" in decoded_svg
+
+
+def test_create_vehicle_rejects_invalid_image_data_uri():
+    import base64
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+
+    res_html = client.post(
+        "/api/vehicles",
+        json={
+            "model_name": "Unit Jahat",
+            "category": "Motor",
+            "plate_number": "R 9999 XX",
+            "daily_rate": 100000,
+            "image_url": "data:text/html;base64," + base64.b64encode(b"<script>x</script>").decode("ascii"),
+        },
+    )
+    assert res_html.status_code == 422
+
+    res_fake_webp = client.post(
+        "/api/vehicles",
+        json={
+            "model_name": "Fake WebP",
+            "category": "Motor",
+            "plate_number": "R 9998 XX",
+            "daily_rate": 100000,
+            "image_url": "data:image/webp;base64," + base64.b64encode(b"NOT_A_WEBP_FILE").decode("ascii"),
+        },
+    )
+    assert res_fake_webp.status_code == 422

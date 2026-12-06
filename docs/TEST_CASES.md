@@ -10,10 +10,10 @@ Dokumen ini memuat seluruh skenario pengujian (*test case*) untuk memastikan set
 
 | Kategori Pengujian | Jumlah Test Case | Metode Eksekusi | Status Terakhir |
 | :--- | :---: | :--- | :---: |
-| **Backend API & In-Memory Store** | 30 | Otomatis (`pytest` + `httpx.AsyncClient`) | **30 / 30 PASS** (`0.79s`) |
-| **Frontend UI/UX & Alur E2E** | 14 | Otomatis (Playwright Chromium/Edge) & Verifikasi Visual | **14 / 14 PASS** (`0 console error`) |
+| **Backend API & In-Memory Store** | 35 | Otomatis (`pytest` + `httpx.AsyncClient` / `TestClient`) | **35 / 35 PASS** (`1.08s`) |
+| **Frontend UI/UX & Alur E2E** | 17 | Otomatis (Playwright MS Edge) & Verifikasi Visual | **17 / 17 PASS** (`0 console error`) |
 | **Infrastruktur Cloud & Multi-AZ** | 4 | Docker Compose + Nginx Reverse Proxy + Header Check | **4 / 4 PASS** |
-| **Total Cakupan** | **48 Test Case** | **Full-Stack Verification** | **100% LULUS** |
+| **Total Cakupan** | **56 Test Case** | **Full-Stack Verification** | **100% LULUS** |
 
 ---
 
@@ -197,9 +197,36 @@ Gunakan panduan ini untuk menguji sendiri seluruh fitur secara manual di browser
 4. Uji Proteksi Blacklist:
    * Masuk ke **Master Armada** -> mode **Katalog Publik** -> klik **Sewa Sekarang** pada unit tersedia -> coba pilih `Dimas Saputra [Diblokir]` di dropdown penyewa.
    * **Cek:** Opsi `Dimas Saputra` dinonaktifkan (*disabled*) sehingga tidak bisa dibooking.
-5. Buka menu **Diagnostik Cloud**:
-   * Klik tombol **Ping Node** beberapa kali.
-   * **Cek:** Menampilkan `Node Instance Aktif`, `Uptime Sistem`, dan topologi Multi-AZ. Jika dijalankan via Docker port `8080`, `Node Instance Aktif` akan bergantian antara `ec2-ap-southeast-3a-node1` dan `ec2-ap-southeast-3b-node2` (membuktikan *load balancing* Nginx berjalan).
+5. Buka menu **Status Sistem**:
+   * Lihat bagian **Kesehatan Layanan Inti** dan klik **Uji Koneksi**.
+   * **Cek:** Semua 4 layanan inti berstatus **Operasional** dengan latensi aktual (`ms`).
+   * Klik **Uji Distribusi (5x)** -> tabel **Riwayat Uji Koneksi & Node** bertambah 5 baris `200 OK`. Jika dijalankan via Docker port `8080`, kolom `Node Server` bergantian antara node1 dan node2.
+
+---
+
+### Skenario 6: Upload Gambar Kendaraan (`.webp` / `.svg`) & Profil Tim (`/tim`)
+1. **Upload Gambar `.webp` / `.svg` di Master Armada:**
+   * Login sebagai Admin (`admin@motorent.cloud`) -> buka **Master Armada** -> klik **Tambah Unit**.
+   * Isi Model `Yamaha YZF-R7`, Kategori `Motor`, Plat `R 5673 AB`, Tarif `250000`, Kursi `2`, Transmisi `Manual`.
+   * Pada bagian **Foto / Ikon Unit (.webp atau .svg)**, unggah berkas `.webp` atau `.svg` valid (`<= 300 KB`).
+   * **Cek:** Thumbnail pratinjau langsung tampil di modal; klik **Simpan Unit** -> gambar tampil di tabel **Master Armada** dan langsung terlihat di kartu **Landing Page** publik maupun **Katalog Sewa**.
+   * Uji validasi negatif: coba unggah file selain `.webp`/`.svg` (misal `.txt`) atau SVG berisi `<script>` -> file ditolak / tag berbahaya dibersihkan sebelum disimpan.
+2. **Halaman Khusus Profil Tim (`/tim`):**
+   * Dari Landing Page, klik **Profil Tim** pada Navbar atau Footer.
+   * **Cek:** URL berpindah ke `/tim`, menampilkan keempat anggota **Kelompok Baja Hitam (IF-12-02)** dengan NIM dan peran lengkap, serta halaman tetap tampil normal saat di-refresh (`F5`).
+
+---
+
+### Skenario 7: Verifikasi Lengkap Fitur **Status Sistem**
+1. **Pengujian Layanan Normal (Lokal / Vercel / Heroku):**
+   * Masuk sebagai Admin -> buka menu **Status Sistem**.
+   * **Ekspektasi:** Status banner hijau *"Semua Layanan Operasional"*, 4 endpoint (`/api/info`, `/api/vehicles`, `/api/customers`, `/api/rentals`) menampilkan status **Operasional** dan angka latensi (`ms`), serta *Uptime* server tampil nyata.
+2. **Pengujian Distribusi Request (`Uji Distribusi (5x)`):**
+   * Klik tombol **Uji Distribusi (5x)**.
+   * **Ekspektasi:** Tabel **Riwayat Uji Koneksi & Node** langsung menambahkan 5 baris hasil request berstatus **200 OK** beserta timestamp dan latensi tiap permintaan.
+3. **Pengujian Deteksi Gangguan (*Negative Test*):**
+   * Matikan backend sementara (atau aktifkan mode *Offline* di tab Network DevTools) -> klik **Uji Koneksi**.
+   * **Ekspektasi:** Aplikasi tetap stabil (tidak blank/crash), indikator berubah menjadi merah *"Sebagian layanan tidak merespons"*, badge endpoint berubah ke **Gangguan**, dan riwayat mencatat **ERROR**.
 
 ---
 

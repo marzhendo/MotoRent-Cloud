@@ -218,8 +218,14 @@ class JsonStore:
     """
     def __init__(self, file_path: Optional[str] = None):
         if file_path is None:
-            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            file_path = os.path.join(base_dir, "data", "store.json")
+            env_path = os.getenv("DATA_STORE_PATH")
+            if env_path:
+                file_path = env_path
+            elif os.getenv("VERCEL"):
+                file_path = "/tmp/motorent-store.json"
+            else:
+                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                file_path = os.path.join(base_dir, "data", "store.json")
 
         self.file_path = file_path
         self._last_raw: Optional[bytes] = None

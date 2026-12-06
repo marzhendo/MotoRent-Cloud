@@ -1,10 +1,44 @@
-# Panduan Deployment & Simulasi Cloud Computing (AWS & Docker)
+# Panduan Deployment PaaS (Vercel & Heroku) + Simulasi Docker
 ## MotoRent Cloud — CAK3EAB3 Komputasi Awan dan Terdistribusi
-### Institut Teknologi Telkom Purwokerto (Telkom University Purwokerto)
+### Telkom University Purwokerto
 
 ---
 
-## 1. Arsitektur Cloud & Distributed Computing
+## 1. Deployment PaaS Gratis di Vercel (Tugas 12)
+
+Konfigurasi root `vercel.json` dan adapter Python Serverless `api/index.py` membuat aplikasi dapat langsung di-deploy **full-stack dalam 1 proyek Vercel gratis** (React Vite SPA + FastAPI serverless `/api/*` dengan penyimpanan sementara `/tmp/motorent-store.json` di runtime serverless).
+
+1. **Hubungkan Repositori GitHub ke Vercel:**
+   - Buka [vercel.com](https://vercel.com) -> **Add New Project** -> pilih repositori `MotoRent-Cloud`.
+   - Biarkan **Framework Preset** pada `Other` (atau otomatis terbaca dari `vercel.json`):
+     - Build Command: `cd frontend && npm install && npm run build`
+     - Output Directory: `frontend/dist`
+2. **Klik Deploy & Ambil Bukti Tugas 12:**
+   - Tunggu proses build selesai hingga muncul domain live `https://<nama-app>.vercel.app`.
+   - Buka tab **Deployments** di dashboard Vercel untuk mengambil screenshot bukti PaaS deployment.
+   - Verifikasi rute halaman publik (`/`), halaman **Profil Tim** (`/tim`), dan API (`/api/info`, `/api/vehicles`) berjalan langsung dari domain Vercel tersebut.
+
+---
+
+## 2. Deployment Opsional Backend Docker di Heroku Container (Dual-Ready)
+
+Jika ingin menggunakan backend Docker secara persisten memakai akun **Heroku** (`heroku.yml` sudah tersedia di root):
+
+1. Login dan atur stack container di CLI Heroku:
+   ```bash
+   heroku login
+   heroku create motorent-cloud-api
+   heroku stack:set container -a motorent-cloud-api
+   git push heroku main
+   ```
+2. Sambungkan Frontend Vercel ke Backend Heroku dengan menambahkan Environment Variable di **Vercel Project Settings -> Environment Variables**:
+   - Name: `VITE_API_BASE_URL`
+   - Value: `https://motorent-cloud-api.herokuapp.com`
+   - Lalu lakukan **Redeploy** di Vercel agar semua permintaan `/api/*` langsung mengarah ke container Docker di Heroku.
+
+---
+
+## 3. Arsitektur Cloud & Distributed Computing (Docker & AWS)
 
 MotoRent Cloud dirancang dengan arsitektur terdistribusi *decoupled* (Frontend & Backend terpisah) yang siap di-deploy pada infrastruktur **Amazon Web Services (AWS)** dengan prinsip High Availability (HA) dan Fault Tolerance.
 

@@ -68,7 +68,7 @@ def update_vehicle(vehicle_id: str, payload: VehicleUpdate):
                 detail=f"Vehicle with ID '{vehicle_id}' not found."
             )
 
-        update_data = {k: v for k, v in payload.model_dump().items() if v is not None}
+        update_data = payload.model_dump(exclude_unset=True)
         updated = store.update("vehicles", vehicle_id, update_data)
         return updated
 

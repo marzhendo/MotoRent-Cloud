@@ -74,6 +74,7 @@ export interface RentalCreate {
   customer_id: string;
   vehicle_id: string;
   duration_days: number;
+  start_date?: string;
 }
 
 export interface SystemInfo {

@@ -10,8 +10,19 @@ from fastapi.responses import JSONResponse
 
 from app.routers import customers, vehicles, rentals, auth
 
-# Read instance identifier from environment (useful in AWS EC2 / ECS / Container)
-INSTANCE_ID = os.getenv("INSTANCE_ID", os.getenv("HOSTNAME", socket.gethostname() or "motorent-local"))
+# Read instance identifier from environment (Docker / Heroku / Vercel / Local)
+def _resolve_instance_id() -> str:
+    if os.getenv("INSTANCE_ID"):
+        return os.getenv("INSTANCE_ID", "motorent-local")
+    if os.getenv("VERCEL"):
+        region = os.getenv("VERCEL_REGION", "edge")
+        return f"vercel-{region}-serverless"
+    if os.getenv("DYNO"):
+        return f"heroku-{os.getenv('DYNO')}"
+    return os.getenv("HOSTNAME") or socket.gethostname() or "motorent-local"
+
+
+INSTANCE_ID = _resolve_instance_id()
 START_TIME = time.time()
 
 @asynccontextmanager

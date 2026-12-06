@@ -21,8 +21,20 @@ import {
   Wrench,
   CheckCircle2,
   Users,
-  X
+  X,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
+
+const MAX_UPLOAD_BYTES = 300 * 1024;
+
+function sanitizeSvgMarkup(rawSvg: string): string {
+  return rawSvg
+    .replace(/<\s*(?:script|foreignObject)\b[^>]*>[\s\S]*?<\s*\/\s*(?:script|foreignObject)\s*>/gi, '')
+    .replace(/<\s*(?:script|foreignObject)\b[^>]*\/>/gi, '')
+    .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
+}
 
 export const VehicleCatalog: React.FC = () => {
   const { isAdmin } = useAuth();
@@ -48,8 +60,12 @@ export const VehicleCatalog: React.FC = () => {
     category: 'Motor',
     plate_number: '',
     daily_rate: 100000,
-    status: 'Available'
+    status: 'Available',
+    seats: 2,
+    transmission: 'Matic',
+    image_url: undefined
   });
+  const [imageFileName, setImageFileName] = useState<string | null>(null);
   const [formSubmitting, setFormSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -101,8 +117,12 @@ export const VehicleCatalog: React.FC = () => {
       category: 'Motor',
       plate_number: '',
       daily_rate: 100000,
-      status: 'Available'
+      status: 'Available',
+      seats: 2,
+      transmission: 'Matic',
+      image_url: undefined
     });
+    setImageFileName(null);
     setFormError(null);
     setShowModal(true);
   };
@@ -115,10 +135,74 @@ export const VehicleCatalog: React.FC = () => {
       category: veh.category,
       plate_number: veh.plate_number,
       daily_rate: veh.daily_rate,
-      status: veh.status
+      status: veh.status,
+      seats: veh.seats ?? (veh.category === 'Mobil' ? 7 : 2),
+      transmission: veh.transmission || 'Matic',
+      image_url: veh.image_url || undefined
     });
+    setImageFileName(null);
     setFormError(null);
     setShowModal(true);
+  };
+
+  const handleVehicleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const lowerName = file.name.toLowerCase();
+    const isWebp = file.type === 'image/webp' || lowerName.endsWith('.webp');
+    const isSvg = file.type === 'image/svg+xml' || lowerName.endsWith('.svg');
+
+    if (!isWebp && !isSvg) {
+      setFormError('Format gambar harus .webp atau .svg.');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setFormError('Ukuran gambar maksimal 300 KB agar penyimpanan tetap ringan.');
+      e.target.value = '';
+      return;
+    }
+
+    setFormError(null);
+
+    if (isSvg) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const text = typeof reader.result === 'string' ? reader.result : '';
+          if (!text.toLowerCase().includes('<svg')) {
+            setFormError('File SVG tidak valid (elemen <svg> tidak ditemukan).');
+            return;
+          }
+          const cleanSvg = sanitizeSvgMarkup(text);
+          const bytes = new TextEncoder().encode(cleanSvg);
+          let binary = '';
+          bytes.forEach((b) => {
+            binary += String.fromCharCode(b);
+          });
+          const dataUri = `data:image/svg+xml;base64,${btoa(binary)}`;
+          setFormData((prev) => ({ ...prev, image_url: dataUri }));
+          setImageFileName(file.name);
+        } catch {
+          setFormError('Gagal memproses file SVG.');
+        }
+      };
+      reader.readAsText(file);
+    } else {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string' && reader.result.startsWith('data:image/webp;base64,')) {
+          setFormData((prev) => ({ ...prev, image_url: reader.result as string }));
+          setImageFileName(file.name);
+        } else {
+          setFormError('File WebP tidak terbaca dengan benar.');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = '';
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -128,11 +212,15 @@ export const VehicleCatalog: React.FC = () => {
     setFormError(null);
 
     try {
+      const payload: VehicleCreate = {
+        ...formData,
+        image_url: formData.image_url ?? '',
+      };
       if (editingVehicle) {
-        await updateVehicle(editingVehicle.id, formData);
+        await updateVehicle(editingVehicle.id, payload);
         showSuccessToast(`Data unit ${formData.model_name} berhasil diperbarui.`);
       } else {
-        await createVehicle(formData);
+        await createVehicle(payload);
         showSuccessToast(`Unit ${formData.model_name} berhasil didaftarkan.`);
       }
       setShowModal(false);
@@ -512,8 +600,8 @@ export const VehicleCatalog: React.FC = () => {
       {/* Admin Add/Edit Modal */}
       {isAdmin && showModal && (
         <div role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/70 p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E7E5E4] bg-[#F7F7F5] flex items-center justify-between">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#E7E5E4] shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E7E5E4] bg-[#F7F7F5] flex items-center justify-between shrink-0">
               <h3 id="vehicle-modal-title" className="font-extrabold text-[#141413] text-base">
                 {editingVehicle ? `Edit Armada (${editingVehicle.id})` : 'Tambah Unit Armada Baru'}
               </h3>
@@ -527,7 +615,7 @@ export const VehicleCatalog: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleFormSubmit} className="p-6 space-y-4 overflow-y-auto">
               {formError && (
                 <div role="alert" className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-[#B91C1C] text-xs">
                   {formError}
@@ -612,6 +700,97 @@ export const VehicleCatalog: React.FC = () => {
                     <option value="Rented">Disewa</option>
                     <option value="Maintenance">Perawatan</option>
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="veh-seats" className="block text-xs font-bold text-[#141413] mb-1">
+                    Kapasitas Kursi
+                  </label>
+                  <input
+                    id="veh-seats"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={formData.seats ?? 2}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        seats: Math.max(1, Math.min(20, parseInt(e.target.value) || 2)),
+                      })
+                    }
+                    className="w-full min-h-[42px] px-3.5 py-2 tabular-nums bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="veh-transmission" className="block text-xs font-bold text-[#141413] mb-1">
+                    Transmisi
+                  </label>
+                  <select
+                    id="veh-transmission"
+                    value={formData.transmission || 'Matic'}
+                    onChange={(e) => setFormData({ ...formData, transmission: e.target.value })}
+                    className="w-full min-h-[42px] px-3 py-2 bg-[#F7F7F5] border border-[#E7E5E4] rounded-lg text-sm text-[#141413] focus:bg-white focus:border-[#141413]"
+                  >
+                    <option value="Matic">Matic</option>
+                    <option value="Manual">Manual</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-bold text-[#141413] mb-1.5">
+                  Foto / Ikon Unit (.webp atau .svg)
+                </span>
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F7F5] border border-[#E7E5E4]">
+                  <div className="w-20 h-14 rounded-lg bg-white border border-[#E7E5E4] overflow-hidden flex items-center justify-center shrink-0 p-1">
+                    {formData.image_url ? (
+                      <img
+                        src={formData.image_url}
+                        alt="Pratinjau armada"
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-[#A8A29E]" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        htmlFor="veh-image-upload"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg bg-white border border-[#E7E5E4] hover:border-[#141413] text-xs font-bold text-[#141413] cursor-pointer transition-colors"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                        <span>{formData.image_url ? 'Ganti Gambar' : 'Unggah WebP / SVG'}</span>
+                      </label>
+                      {formData.image_url && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData((prev) => ({ ...prev, image_url: undefined }));
+                            setImageFileName(null);
+                          }}
+                          className="px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="veh-image-upload"
+                      type="file"
+                      accept=".webp,.svg,image/webp,image/svg+xml"
+                      onChange={handleVehicleImageChange}
+                      className="sr-only"
+                    />
+                    <p className="text-[11px] text-[#78716C] mt-1 truncate">
+                      {imageFileName
+                        ? `Dipilih: ${imageFileName}`
+                        : 'Maks. 300 KB · Disimpan langsung di katalog'}
+                    </p>
+                  </div>
                 </div>
               </div>
 
