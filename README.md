@@ -1,122 +1,73 @@
 # MotoRent Cloud
 
-Aplikasi web penyewaan motor dan mobil untuk wilayah Purwokerto, dengan pemisahan frontend, load balancer, dan beberapa instance backend yang berbagi penyimpanan data lokal tanpa database eksternal.
+Aplikasi web penyewaan motor dan mobil untuk wilayah Purwokerto dengan arsitektur terpisah antara tampilan web, pembagi beban (*load balancer*), dan beberapa layanan backend yang berbagi penyimpanan data lokal tanpa database eksternal.
 
-## Arsitektur Sistem Saat Ini
-
-MotoRent Cloud memakai arsitektur hybrid PaaS dan simulasi container multi-node:
+## Arsitektur Sistem
 
 ```text
 [Browser Pengguna]
-   ├── Halaman Web (/ , /tim , Portal) ──> Vercel (Vite + React SPA)
-   └── Permintaan API (/api/*)          ──> Heroku Container (Nginx Load Balancer)
-                                               ├── Round-Robin #1: heroku-az1-node1 (:8001)
-                                               └── Round-Robin #2: heroku-az2-node2 (:8002)
-                                                        │
-                                                        ▼
-                                            Penyimpanan JSON Bersama (store.json)
+   ├── Halaman Web (/ , /tim , Portal) ──> Vercel (Frontend React + Vite)
+   └── Permintaan Data (/api/*)        ──> Heroku Container (Nginx)
+                                              ├── heroku-az1-node1 (:8001)
+                                              └── heroku-az2-node2 (:8002)
+                                                       │
+                                                       ▼
+                                           File Data Bersama (store.json)
 ```
 
-- **Frontend (Vercel):** Menyajikan antarmuka publik, halaman profil tim (`/tim`), autentikasi, portal penyewa, dan panel admin ([vercel.json](vercel.json)). Saat berjalan di domain produksi non-localhost, [frontend/src/api.ts](frontend/src/api.ts) mengarahkan permintaan `/api/*` ke layanan backend Heroku (atau mengikuti `VITE_API_BASE_URL` jika diisi).
-- **Backend & Load Balancer (Heroku Container):** Satu container menjalankan Nginx reverse proxy di depan dua worker FastAPI (`heroku-az1-node1` dan `heroku-az2-node2`) menggunakan algoritma **Round-Robin** ([Dockerfile.heroku](Dockerfile.heroku), [nginx/heroku.nginx.conf.template](nginx/heroku.nginx.conf.template), [scripts/start-heroku.sh](scripts/start-heroku.sh)).
-- **Penyimpanan Data:** Seluruh data armada, pelanggan, pengguna, dan transaksi sewa dikelola di memori Python menggunakan penguncian file lintas proses (*file lock*) dan disimpan ke `backend/data/store.json` tanpa database eksternal.
+- **Frontend (Vercel):** Menyajikan katalog publik, profil tim (`/tim`), halaman masuk/daftar, serta portal penyewa dan admin ([vercel.json](vercel.json)). Pada domain produksi, [frontend/src/api.ts](frontend/src/api.ts) mengarahkan permintaan `/api/*` ke backend Heroku.
+- **Backend & Load Balancer (Heroku):** Satu container menjalankan Nginx di depan dua layanan FastAPI (`heroku-az1-node1` dan `heroku-az2-node2`) secara bergantian ([Dockerfile.heroku](Dockerfile.heroku), [scripts/start-heroku.sh](scripts/start-heroku.sh)).
+- **Penyimpanan Data:** Data kendaraan, pelanggan, akun, dan transaksi dikelola di memori Python dengan penguncian berkas (*file lock*) dan disinkronkan ke `backend/data/store.json`.
 
 ## Fitur Utama
 
-1. **Halaman Publik & Pencarian Armada (`/`):** Daftar motor dan mobil lengkap dengan filter kategori (`Semua`, `Motor`, `Mobil`), pencarian unit/plat nomor, status ketersediaan, panduan rute Purwokerto, dan halaman profil tim (`/tim`).
-2. **Autentikasi & Hak Akses (Admin dan Penyewa):** Registrasi penyewa baru dengan verifikasi nomor SIM dan login berbasis JWT (`admin@motorent.cloud` untuk admin; akun penyewa terpisah untuk pelanggan).
-3. **Pemesanan Fleksibel & Portal Penyewa (`Sewa Saya`):** Pemesanan mendukung pemilih tanggal ambil dan tanggal kembali (1 sampai 90 hari), pencegahan double-booking, serta pengembalian atau pembatalan langsung oleh penyewa.
-4. **Panel Admin Operasional:**
-   - **Master Armada:** Tambah, ubah, atur perawatan, dan hapus unit kendaraan, termasuk unggah foto `.webp` atau ikon `.svg`.
-   - **Data Pelanggan & Transaksi:** Kelola status pelanggan (`Active` / `Blacklisted`), riwayat sewa, serta rekap pendapatan (*Total Omset*).
-   - **Status Sistem:** Pemeriksaan latensi 4 endpoint inti dan tombol **Uji Distribusi (5x)** untuk melihat pembagian request antar node server secara langsung.
+- **Katalog & Pencarian (`/`):** Daftar motor dan mobil lengkap dengan filter kategori, pencarian nama/plat nomor, status ketersediaan, serta halaman profil tim (`/tim`).
+- **Akun & Pemesanan:** Pendaftaran penyewa (dengan nomor SIM), login berbasis token, pemilihan tanggal ambil dan kembali (`1–90` hari), serta menu **Sewa Saya** untuk memantau dan mengembalikan unit.
+- **Panel Admin:** Kelola unit kendaraan (tambah, ubah, hapus, unggah gambar `.webp`/`.svg`), kelola data pelanggan, lihat **Total Omset**, serta pantau kesehatan layanan dan pembagian node pada menu **Status Sistem**.
 
-## Teknologi yang Digunakan
+## Teknologi
 
-- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS v4
 - **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic, PyJWT
-- **Load Balancer & Container:** Nginx, Docker, Docker Compose
-- **Hosting PaaS:** Vercel (Frontend) & Heroku Container (Nginx + Multi-Node API)
-- **Pengujian:** Pytest (35 automated tests) dan Playwright E2E
+- **Infrastruktur & Pengujian:** Nginx, Docker Compose, Vercel, Heroku Container, Pytest (35 test), Playwright
 
-## Menjalankan Secara Lokal
-
-### 1. Backend (FastAPI)
+## Menjalankan Lokal
 
 ```bash
+# 1. Backend (http://127.0.0.1:8000)
 cd backend
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
 
-### 2. Frontend (React + Vite)
-
-```bash
+# 2. Frontend (http://localhost:5173) - jalankan di terminal terpisah
 cd frontend
 npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173` di browser (permintaan `/api/*` otomatis diteruskan ke `http://127.0.0.1:8000`).
-
-### 3. Pengujian Otomatis
+Pengujian dan simulasi multi-node lokal:
 
 ```bash
-# Build frontend
+# Build frontend & jalankan backend test
 npm --prefix frontend run build
-
-# Jalankan 35 automated test backend (memakai direktori sementara agar store.json dev aman)
 .\backend\.venv\Scripts\pytest.exe -c backend/pytest.ini backend/tests/
-```
 
-### 4. Simulasi Multi-Node Lokal dengan Docker Compose
-
-```bash
-npm --prefix frontend run build
+# Simulasi Nginx + 2 node backend lokal (http://localhost:8080)
 docker compose up --build
 ```
 
-Akses melalui `http://localhost:8080`. Nginx akan membagi request secara bergantian antara `ec2-ap-southeast-3a-node1` dan `ec2-ap-southeast-3b-node2`.
+## Struktur Utama
 
-## Struktur Direktori Utama
-
-```text
-MotoRent-Cloud/
-├── backend/
-│   ├── app/
-│   │   ├── routers/          # Endpoint auth, vehicles, customers, rentals
-│   │   ├── engine.py         # Aturan transaksi sewa & pengembalian
-│   │   ├── main.py           # Konfigurasi FastAPI, CORS, dan /api/info
-│   │   ├── schemas.py        # Validasi data & sanitasi gambar WebP/SVG
-│   │   └── store.py          # Penyimpanan JSON & sinkronisasi antar proses
-│   ├── data/store.json       # Snapshot data lokal
-│   ├── tests/                # 35 unit & integration test (Pytest)
-│   └── Dockerfile            # Image backend untuk Docker Compose
-├── frontend/
-│   ├── src/
-│   │   ├── components/       # LandingPage, TeamProfile, Login, Register, Portal Admin/Penyewa
-│   │   ├── utils/            # Helper tanggal & validasi durasi sewa
-│   │   ├── api.ts            # Client API & pemilihan URL backend (lokal vs Heroku)
-│   │   └── App.tsx           # Routing halaman & workspace utama
-│   └── package.json
-├── nginx/
-│   ├── nginx.conf            # Config Nginx untuk Docker Compose lokal
-│   └── heroku.nginx.conf.template  # Config Nginx Round-Robin di Heroku
-├── scripts/
-│   └── start-heroku.sh       # Menjalankan 2 node FastAPI + Nginx di container Heroku
-├── Dockerfile.heroku         # Multi-stage build container untuk Heroku
-├── heroku.yml                # Konfigurasi deploy container Heroku
-├── vercel.json               # Konfigurasi Vercel Services
-├── docker-compose.yml        # Kluster simulasi lokal
-├── DEPLOYMENT.md             # Panduan deploy Vercel, Heroku, & Docker
-└── README.md
-```
+- `backend/` — API FastAPI, aturan transaksi sewa, penyimpanan JSON, dan 35 test.
+- `frontend/` — Antarmuka web React + TypeScript.
+- `nginx/` & `scripts/` — Konfigurasi Nginx dan skrip startup multi-node Heroku.
+- `vercel.json`, `heroku.yml`, `Dockerfile.heroku`, `docker-compose.yml` — Konfigurasi deployment cloud dan lokal.
 
 ## Tim Pengembang (Kelompok Baja Hitam - IF-12-02)
 
-Telkom University Purwokerto - S1 Teknik Informatika:
+S1 Teknik Informatika - Telkom University Purwokerto:
 
 | No | Nama Lengkap | NIM | Peran |
 | :-: | :--- | :--- | :--- |
@@ -125,8 +76,8 @@ Telkom University Purwokerto - S1 Teknik Informatika:
 | 3 | Aedil Riski Ansyah | 103112400101 | Cloud Architecture & Quality Assurance |
 | 4 | Ma'ruf Sariffudin | 103112400128 | System Analysis & Documentation |
 
-## Dokumentasi Tambahan
+## Referensi Tambahan
 
-- [DEPLOYMENT.md](DEPLOYMENT.md): Langkah deployment Vercel, Heroku Container, dan simulasi Docker.
-- [docs/TEST_CASES.md](docs/TEST_CASES.md): Daftar skenario pengujian backend dan E2E.
-- [GLOSSARY.md](GLOSSARY.md): Ringkasan istilah entitas dan infrastruktur.
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Panduan deploy Vercel, Heroku Container, dan Docker Compose.
+- [docs/TEST_CASES.md](docs/TEST_CASES.md) — Skenario pengujian backend dan E2E.
+- [GLOSSARY.md](GLOSSARY.md) — Daftar istilah sistem.
